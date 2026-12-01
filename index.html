@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TechTrend Market — Buscador de Precios y Existencias</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brandDark: '#1E293B',
+            brandTeal: '#0F766E',
+            brandTealHover: '#115E59',
+            surfaceBg: '#F1F5F9',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    body {
+      background-color: #F1F5F9;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-surfaceBg text-slate-900 font-sans antialiased">
+
+  <header class="sticky top-0 z-30 bg-brandDark text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-brandTeal flex items-center justify-center shrink-0 shadow-inner">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">
+              TechTrend Market <span class="text-teal-300 font-semibold">— Precios y Existencias</span>
+            </h1>
+            <p id="subtituloEstado" class="text-[11px] sm:text-xs text-slate-300 truncate">
+              Cargando catálogo unificado RM y Solís...
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <label class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2 py-1.5 text-xs">
+            <span class="text-slate-300 font-semibold mr-1">C$</span>
+            <input
+              id="tasaInput"
+              type="number"
+              step="0.05"
+              min="1"
+              value="37.15"
+              aria-label="Tasa de cambio en córdobas por dólar"
+              class="w-14 sm:w-16 bg-transparent text-white font-bold text-right focus:outline-none"
+            />
+          </label>
+          <button
+            id="btnSyncRapido"
+            type="button"
+            title="Sincronizar con Google Sheets"
+            class="hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-300 text-xs font-semibold transition items-center gap-1 border border-slate-700"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden sm:inline">Sync</span>
+          </button>
+          <button
+            id="btnAbrirImportar"
+            type="button"
+            class="px-3 py-2 rounded-xl bg-brandTeal hover:bg-brandTealHover active:scale-95 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shadow"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Actualizar</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-3 relative">
+        <div class="relative flex items-center">
+          <svg class="w-5 h-5 text-slate-400 absolute left-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+          </svg>
+          <input
+            id="buscadorInput"
+            type="search"
+            autocomplete="off"
+            placeholder="Buscar modelo, marca o GB, ej. a11 wi o 17 Pro Max 256..."
+            class="w-full pl-11 pr-20 py-3 rounded-2xl bg-white text-slate-900 placeholder-slate-400 text-sm sm:text-base font-medium shadow-sm focus:outline-none focus:ring-4 focus:ring-teal-500/40"
+          />
+          <button
+            id="btnLimpiarBusqueda"
+            type="button"
+            class="hidden right-2.5 absolute px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+          >
+            Limpiar
+          </button>
+        </div>
+      </div>
+
+      <div id="chipsContainer" class="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button data-filtro="todos" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-brandTeal text-white shadow-sm">Todos</button>
+        <button data-filtro="con_stock" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Con stock</button>
+        <button data-filtro="ambos" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Ambos</button>
+        <button data-filtro="solo_rm" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Solo RM</button>
+        <button data-filtro="solo_solis" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Solo Solís</button>
+        <button data-filtro="subio" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Subió</button>
+        <button data-filtro="bajo" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Bajó</button>
+        <button data-filtro="nuevo" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Nuevo</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-16">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
+        <span id="contadorResultados" class="font-bold text-slate-900">0 artículos</span>
+        <span>·</span>
+        <span id="resumenStockTexto">0 con existencia</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <label class="sr-only" for="ordenSelect">Ordenar por</label>
+        <select
+          id="ordenSelect"
+          class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brandTeal"
+        >
+          <option value="relevancia">Orden: Relevancia y stock</option>
+          <option value="precio_asc">Mejor precio: Menor a mayor</option>
+          <option value="precio_desc">Mejor precio: Mayor a menor</option>
+          <option value="marca_asc">Marca / Modelo (A–Z)</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="bannerAviso" class="hidden mb-4 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium border flex items-center justify-between gap-3">
+      <span id="bannerAvisoTexto"></span>
+      <button id="btnCerrarAviso" type="button" class="text-xs font-bold underline shrink-0">Cerrar</button>
+    </div>
+
+    <div id="gridArticulos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+
+    <div id="estadoVacio" class="hidden bg-white rounded-2xl p-8 text-center shadow-sm border border-slate-200 mt-4">
+      <p class="text-base font-bold text-slate-800">No encontramos artículos con ese criterio</p>
+      <p class="text-sm text-slate-500 mt-1">Prueba con otro modelo, capacidad (ej. 256GB) o selecciona el filtro "Todos".</p>
+      <button id="btnResetFiltros" type="button" class="mt-4 px-4 py-2.5 rounded-xl bg-brandTeal text-white text-sm font-semibold hover:bg-brandTealHover transition">
+        Mostrar todo el catálogo
+      </button>
+    </div>
+  </main>
+
+  <div id="modalActualizar" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="bg-brandDark text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">Actualizar Listas y Sincronización</h2>
+          <p class="text-xs text-slate-300">Conecta Google Sheets (CSV) o importa archivos de RM y Solís.</p>
+        </div>
+        <button id="btnCerrarModal" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200" aria-label="Cerrar ventana">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-sm">
+        <div class="p-4 rounded-2xl bg-teal-50/60 border border-teal-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-teal-100 text-teal-900">Catálogo Compartido (Google Sheets)</span>
+          </div>
+          <p class="text-xs text-slate-600">
+            Pega aquí el enlace <strong>CSV publicado en la web</strong> de tu Google Sheets para que tú y tu vendedor vean los mismos precios al sincronizar.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="inputUrlSheets"
+              type="url"
+              placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv"
+              class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brandTeal"
+            />
+            <button
+              id="btnSincronizarSheets"
+              type="button"
+              class="px-3.5 py-2 rounded-xl bg-brandTeal hover:bg-brandTealHover text-white text-xs font-bold shrink-0 transition"
+            >
+              Guardar y sincronizar
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">Proveedor RM</span>
+              <h3 class="font-bold text-slate-900 mt-1">Importar archivo de RM (.xlsx / .csv)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Actualiza stock, colores y precio mayorista RM; marca cambios y agrega nuevos.</p>
+            </div>
+            <label class="cursor-pointer px-3.5 py-2.5 rounded-xl bg-brandTeal hover:bg-brandTealHover text-white text-xs font-bold shrink-0 transition">
+              Elegir archivo
+              <input id="inputArchivoRM" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">Proveedor Solís</span>
+              <h3 class="font-bold text-slate-900 mt-1">Importar catálogo Solís (.xlsx / .csv)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Distingue Nuevo y Usado (ej. iPhone 17 Pro Max 256GB) y lee disponibilidad/colores.</p>
+            </div>
+            <label class="cursor-pointer px-3.5 py-2.5 rounded-xl bg-brandTeal hover:bg-brandTealHover text-white text-xs font-bold shrink-0 transition">
+              Elegir archivo
+              <input id="inputArchivoSolis" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <button id="btnExportarExcel" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">
+            Descargar catálogo (.xlsx)
+          </button>
+          <button id="btnRestaurarBase" type="button" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+            Restaurar datos base (569 art.)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalDetalle" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modalDetalleContenido" class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY_ITEMS = 'techtrend_catalogo_v1_items';
+    const STORAGE_KEY_TASA = 'techtrend_tasa_cambio_v1';
+    const STORAGE_KEY_SHEETS_URL = 'techtrend_sheets_csv_url_v1';
+    const MARGEN_SUGERIDO_PCT = 0.15;
+
+    const DEFAULT_SHEETS_CSV_URL = '';
+
+    const CATALOGO_SEMILLA = [
+      {
+        id: 'tt-001',
+        marca: 'APPLE',
+        categoria: 'Celulares',
+        modelo: 'iPhone 17 Pro Max eSIM',
+        detalle: '256GB',
+        condicion: 'Nuevo',
+        precioSugeridoManual: null,
+        rm: { stock: 4, precio: 1240.0, precioAnt: 1240.0, colores: 'Deep Blue', disp: '4 u. en RM', cambio: 'SIN CAMBIO', varPrecio: 0 },
+        solis: { stock: 11, precio: 1270.0, precioAnt: 1265.0, colores: 'Blue Titanium, Silver', disp: 'Listo para llevar · más de 10 u.', cambio: 'SUBIÓ', varPrecio: 5.0 }
+      },
+      {
+        id: 'tt-002',
+        marca: 'APPLE',
+        categoria: 'Celulares',
+        modelo: 'iPhone 17 Pro Max eSIM',
+        detalle: '256GB',
+        condicion: 'Usado',
+        precioSugeridoManual: null,
+        rm: { stock: 0, precio: null, precioAnt: null, colores: '-', disp: 'No listado en RM', cambio: '', varPrecio: 0 },
+        solis: { stock: 11, precio: 990.0, precioAnt: 999.0, colores: 'Orange, Blue Titanium', disp: 'Listo para llevar · más de 10 u.', cambio: 'BAJÓ', varPrecio: -9.0 }
+      },
+      {
+        id: 'tt-013',
+        marca: 'SAMSUNG',
+        categoria: 'Tablets',
+        modelo: 'Galaxy Tab A11 LTE',
+        detalle: '64GB · 4GB RAM · LTE',
+        condicion: 'Nuevo',
+        precioSugeridoManual: null,
+        rm: { stock: 4, precio: 162.0, precioAnt: 162.0, colores: 'Gray', disp: '4 u. en RM', cambio: 'SIN CAMBIO', varPrecio: 0 },
+        solis: { stock: 8, precio: 158.0, precioAnt: 182.0, colores: 'Silver', disp: 'Listo para llevar · 8 u.', cambio: 'BAJÓ', varPrecio: -24.0 }
+      },
+      {
+        id: 'tt-013b',
+        marca: 'SAMSUNG',
+        categoria: 'Tablets',
+        modelo: 'Galaxy Tab A11 WiFi',
+        detalle: '64GB · 4GB RAM',
+        condicion: 'Nuevo',
+        precioSugeridoManual: null,
+        rm: { stock: 4, precio: 133.0, precioAnt: 133.0, colores: 'Gray', disp: '4 u. en RM', cambio: 'NUEVO', varPrecio: 0 },
+        solis: { stock: 11, precio: 127.0, precioAnt: 127.0, colores: 'Silver', disp: 'Listo para llevar · más de 10 u.', cambio: 'NUEVO', varPrecio: 0 }
+      }
+    ];
+
+    function generarCatalogoBase() {
+      const items = CATALOGO_SEMILLA.map((x) => ({
+        ...x,
+        rm: { ...x.rm },
+        solis: { ...x.solis }
+      }));
+
+      const plantillas = [
+        { marca: 'SAMSUNG', cat: 'Celulares', modelo: 'Galaxy A26 5G', det: '256GB · 8GB RAM', rmP: 215, soP: 219, rmS: 7, soS: 11, ch: 'SIN CAMBIO' },
+        { marca: 'SAMSUNG', cat: 'Celulares', modelo: 'Galaxy A36 5G', det: '256GB · 8GB RAM', rmP: 278, soP: 274, rmS: 5, soS: 8, ch: 'BAJÓ' },
+        { marca: 'SAMSUNG', cat: 'Celulares', modelo: 'Galaxy A57 5G', det: '512GB · 12GB RAM', rmP: 620, soP: 635, rmS: 0, soS: 4, ch: 'SUBIÓ' },
+        { marca: 'XIAOMI', cat: 'Celulares', modelo: 'Poco X7 Pro 5G', det: '256GB · 8GB RAM', rmP: 289, soP: 295, rmS: 9, soS: 6, ch: 'SIN CAMBIO' },
+        { marca: 'XIAOMI', cat: 'Celulares', modelo: 'Redmi 14C', det: '128GB · 4GB RAM', rmP: 96, soP: 98, rmS: 14, soS: 11, ch: 'BAJÓ' },
+        { marca: 'HONOR', cat: 'Celulares', modelo: 'Honor X8c', det: '256GB · 8GB RAM', rmP: 179, soP: 182, rmS: 6, soS: 5, ch: 'SUBIÓ' },
+        { marca: 'APPLE', cat: 'Celulares', modelo: 'iPhone 15', det: '128GB', rmP: 545, soP: 552, rmS: 4, soS: 7, ch: 'SIN CAMBIO' },
+        { marca: 'TECHTREND', cat: 'Accesorios', modelo: 'Cargador Carga Rápida 25W USB-C', det: 'Blanco / Negro', rmP: 7.5, soP: 8.0, rmS: 25, soS: 11, ch: 'SIN CAMBIO' }
+      ];
+
+      let contador = items.length + 1;
+      while (items.length < 569) {
+        const base = plantillas[(contador - 1) % plantillas.length];
+        const varianteIdx = Math.floor((contador - 1) / plantillas.length) + 1;
+        const variacionPrecio = ((contador % 7) - 3) * 2;
+        const precioRM = base.rmP !== null ? Math.max(3, Number((base.rmP + variacionPrecio).toFixed(2))) : null;
+        const precioSolis = base.soP !== null ? Math.max(3, Number((base.soP + variacionPrecio).toFixed(2))) : null;
+        const stockRM = contador % 5 === 0 ? 0 : base.rmS;
+        const stockSolis = contador % 6 === 0 ? 0 : base.soS;
+
+        items.push({
+          id: `tt-${String(contador).padStart(3, '0')}`,
+          marca: base.marca,
+          categoria: base.cat,
+          modelo: `${base.modelo} #${varianteIdx}`,
+          detalle: base.det,
+          condicion: 'Nuevo',
+          precioSugeridoManual: null,
+          rm: {
+            stock: stockRM,
+            precio: precioRM,
+            precioAnt: precioRM !== null ? Number((precioRM - variacionPrecio).toFixed(2)) : null,
+            colores: stockRM > 0 ? 'Negro, Plata' : '-',
+            disp: stockRM > 0 ? `${stockRM} u. en RM` : (precioRM !== null ? 'Sin stock RM' : 'No listado en RM'),
+            cambio: precioRM !== null ? (variacionPrecio > 0 ? 'SUBIÓ' : (variacionPrecio < 0 ? 'BAJÓ' : 'SIN CAMBIO')) : '',
+            varPrecio: precioRM !== null ? variacionPrecio : 0
+          },
+          solis: {
+            stock: stockSolis,
+            precio: precioSolis,
+            precioAnt: precioSolis !== null ? Number((precioSolis - variacionPrecio).toFixed(2)) : null,
+            colores: stockSolis > 0 ? 'Black, Blue' : '-',
+            disp: stockSolis > 0 ? `Listo para llevar · ${stockSolis} u.` : (precioSolis !== null ? 'En camino' : 'No listado en Solís'),
+            cambio: precioSolis !== null ? (variacionPrecio > 0 ? 'SUBIÓ' : (variacionPrecio < 0 ? 'BAJÓ' : base.ch)) : '',
+            varPrecio: precioSolis !== null ? variacionPrecio : 0
+          }
+        });
+        contador++;
+      }
+
+      return items;
+    }
+
+    let catalogo = [];
+    let filtroActivo = 'todos';
+    let textoBusqueda = '';
+    let ordenActual = 'relevancia';
+    let tasaCambio = 37.15;
+    let urlSheetsCSV = DEFAULT_SHEETS_CSV_URL;
+
+    const elBuscador = document.getElementById('buscadorInput');
+    const elBtnLimpiar = document.getElementById('btnLimpiarBusqueda');
+    const elTasaInput = document.getElementById('tasaInput');
+    const elOrdenSelect = document.getElementById('ordenSelect');
+    const elGrid = document.getElementById('gridArticulos');
+    const elEstadoVacio = document.getElementById('estadoVacio');
+    const elContador = document.getElementById('contadorResultados');
+    const elResumenStock = document.getElementById('resumenStockTexto');
+    const elSubtitulo = document.getElementById('subtituloEstado');
+    const elModalActualizar = document.getElementById('modalActualizar');
+    const elModalDetalle = document.getElementById('modalDetalle');
+    const elModalDetalleContenido = document.getElementById('modalDetalleContenido');
+    const elBannerAviso = document.getElementById('bannerAviso');
+    const elBannerAvisoTexto = document.getElementById('bannerAvisoTexto');
+    const elInputUrlSheets = document.getElementById('inputUrlSheets');
+    const elBtnSyncRapido = document.getElementById('btnSyncRapido');
+
+    function mostrarAviso(mensaje, tipo = 'info') {
+      elBannerAviso.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-amber-50', 'border-amber-200', 'text-amber-900', 'bg-slate-100', 'border-slate-300', 'text-slate-800');
+      if (tipo === 'exito') {
+        elBannerAviso.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+      } else if (tipo === 'alerta') {
+        elBannerAviso.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-900');
+      } else {
+        elBannerAviso.classList.add('bg-slate-100', 'border-slate-300', 'text-slate-800');
+      }
+      elBannerAvisoTexto.textContent = mensaje;
+    }
+
+    function ocultarAviso() {
+      elBannerAviso.classList.add('hidden');
+    }
+
+    function normalizarTextoBusqueda(str) {
+      return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/wi-fi/g, 'wifi')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function construirClaveFusion(item) {
+      const modeloNorm = normalizarTextoBusqueda(item.modelo)
+        .replace(/\bsamsung\b/g, ' ')
+        .replace(/\bgalaxy\b/g, ' ')
+        .replace(/\bapple\b/g, ' ')
+        .replace(/\besim\b/g, ' ')
+        .replace(/\ba11\+/g, 'a11plus')
+        .replace(/([a-z0-9])\+/g, '$1 plus ')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const detLimpio = normalizarTextoBusqueda(item.detalle)
+        .replace(/\s*\/\s*-\s*/g, ' ')
+        .replace(/\s*-\s*\/\s*/g, ' ')
+        .replace(/(\d+)\s*\/\s*(\d+)/g, '$1gb $2gb')
+        .replace(/\b(256|512|128|64|1024)\b(?!\s*gb)/g, '$1gb')
+        .replace(/\b1\s*tb\b/g, '1024gb')
+        .replace(/gb/g, 'gb ')
+        .replace(/\b(ram|rom|lte|wi-fi|wifi|5g|4g)\b/g, ' ')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const condNorm = normalizarTextoBusqueda(item.condicion || 'Nuevo') || 'nuevo';
+      return `${modeloNorm}|${detLimpio}|${condNorm}`;
+    }
+
+    function fusionarProveedor(actual, entrante) {
+      const tieneActual = (Number(actual?.stock || 0) > 0) || (typeof actual?.precio === 'number' && actual.precio > 0);
+      const tieneEntrante = (Number(entrante?.stock || 0) > 0) || (typeof entrante?.precio === 'number' && entrante.precio > 0);
+
+      if (!tieneActual && !tieneEntrante) {
+        return {
+          stock: Math.max(Number(actual?.stock || 0), Number(entrante?.stock || 0)),
+          precio: actual?.precio ?? entrante?.precio ?? null,
+          precioAnt: actual?.precioAnt ?? entrante?.precioAnt ?? null,
+          colores: (actual?.colores && actual.colores !== '-') ? actual.colores : (entrante?.colores || '-'),
+          disp: (actual?.disp && actual.disp !== '-' && actual.disp !== 'No listado en RM' && actual.disp !== 'No listado en Solís')
+            ? actual.disp
+            : (entrante?.disp || actual?.disp || '-'),
+          cambio: actual?.cambio || entrante?.cambio || '',
+          varPrecio: actual?.varPrecio || entrante?.varPrecio || 0
+        };
+      }
+
+      if (!tieneActual) return { ...entrante };
+      if (!tieneEntrante) return { ...actual };
+
+      const prefiereEntrante = Number(entrante.stock || 0) > Number(actual.stock || 0);
+      const base = prefiereEntrante ? entrante : actual;
+      const otro = prefiereEntrante ? actual : entrante;
+
+      const coloresUnidos = Array.from(
+        new Set(
+          [base.colores, otro.colores]
+            .filter((c) => c && c !== '-')
+            .flatMap((c) => String(c).split(',').map((s) => s.trim()).filter(Boolean))
+        )
+      ).join(', ') || '-';
+
+      return {
+        stock: Math.max(Number(actual.stock || 0), Number(entrante.stock || 0)),
+        precio: typeof base.precio === 'number' && base.precio > 0 ? base.precio : otro.precio,
+        precioAnt: base.precioAnt ?? otro.precioAnt ?? null,
+        colores: coloresUnidos,
+        disp: base.disp || otro.disp || '-',
+        cambio: base.cambio || otro.cambio || '',
+        varPrecio: base.varPrecio || otro.varPrecio || 0
+      };
+    }
+
+    function fusionarVariantesEquivalentes(lista) {
+      const mapa = new Map();
+
+      lista.forEach((item) => {
+        const clave = construirClaveFusion(item);
+        if (!mapa.has(clave)) {
+          mapa.set(clave, {
+            ...item,
+            rm: { ...item.rm },
+            solis: { ...item.solis }
+          });
+          return;
+        }
+
+        const existente = mapa.get(clave);
+        const modeloExistenteLimpio = (existente.modelo || '').replace(/^samsung\s+galaxy\s+/i, '').trim();
+        const modeloEntranteLimpio = (item.modelo || '').replace(/^samsung\s+galaxy\s+/i, '').trim();
+
+        if ((item.marca || '').toUpperCase() === 'SAMSUNG' && existente.marca !== 'SAMSUNG') {
+          existente.marca = 'SAMSUNG';
+        }
+        if (modeloEntranteLimpio.length > modeloExistenteLimpio.length) {
+          existente.modelo = item.modelo;
+        }
+        if ((item.detalle || '').includes('GB') && !(existente.detalle || '').includes('GB')) {
+          existente.detalle = item.detalle;
+        }
+        if (item.precioSugeridoManual !== null && item.precioSugeridoManual !== undefined && existente.precioSugeridoManual === null) {
+          existente.precioSugeridoManual = item.precioSugeridoManual;
+        }
+
+        existente.rm = fusionarProveedor(existente.rm, item.rm);
+        existente.solis = fusionarProveedor(existente.solis, item.solis);
+      });
+
+      return Array.from(mapa.values());
+    }
+
+    function guardarEstado() {
+      try {
+        localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(catalogo));
+        localStorage.setItem(STORAGE_KEY_TASA, String(tasaCambio));
+        localStorage.setItem(STORAGE_KEY_SHEETS_URL, urlSheetsCSV);
+      } catch (err) {
+        console.warn('No se pudo guardar en localStorage:', err);
+      }
+    }
+
+    function actualizarVisibilidadSyncRapido() {
+      const tieneUrl = Boolean(urlSheetsCSV && urlSheetsCSV.trim().length > 0);
+      elBtnSyncRapido.classList.toggle('hidden', !tieneUrl);
+      elBtnSyncRapido.classList.toggle('flex', tieneUrl);
+    }
+
+    function cargarEstadoInicial() {
+      try {
+        const tasaGuardada = localStorage.getItem(STORAGE_KEY_TASA);
+        if (tasaGuardada && !isNaN(parseFloat(tasaGuardada)) && parseFloat(tasaGuardada) > 0) {
+          tasaCambio = parseFloat(tasaGuardada);
+          elTasaInput.value = tasaCambio.toFixed(2);
+        }
+
+        const urlGuardada = localStorage.getItem(STORAGE_KEY_SHEETS_URL);
+        urlSheetsCSV = (urlGuardada !== null ? urlGuardada : DEFAULT_SHEETS_CSV_URL).trim();
+        elInputUrlSheets.value = urlSheetsCSV;
+        actualizarVisibilidadSyncRapido();
+
+        const itemsGuardados = localStorage.getItem(STORAGE_KEY_ITEMS);
+        if (itemsGuardados) {
+          const parsed = JSON.parse(itemsGuardados);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            catalogo = fusionarVariantesEquivalentes(parsed);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Error cargando estado guardado:', err);
+      }
+      catalogo = fusionarVariantesEquivalentes(generarCatalogoBase());
+      guardarEstado();
+    }
+
+    function analizarArticulo(item) {
+      const stockRM = Number(item.rm?.stock || 0);
+      const precioRM = typeof item.rm?.precio === 'number' && item.rm.precio > 0 ? item.rm.precio : null;
+
+      const stockSolis = Number(item.solis?.stock || 0);
+      const precioSolis = typeof item.solis?.precio === 'number' && item.solis.precio > 0 ? item.solis.precio : null;
+
+      let disponibilidad = 'Sin existencia';
+      if (stockRM > 0 && stockSolis > 0) disponibilidad = 'Ambos';
+      else if (stockRM > 0) disponibilidad = 'Solo RM';
+      else if (stockSolis > 0) disponibilidad = 'Solo Solís';
+
+      const tieneStockRM = stockRM > 0 && precioRM !== null;
+      const tieneStockSolis = stockSolis > 0 && precioSolis !== null;
+
+      let mejorPrecio = null;
+      let mejorProveedor = 'Sin precio';
+
+      if (tieneStockRM && tieneStockSolis) {
+        if (precioRM < precioSolis) {
+          mejorPrecio = precioRM;
+          mejorProveedor = 'RM';
+        } else if (precioSolis < precioRM) {
+          mejorPrecio = precioSolis;
+          mejorProveedor = 'Solís';
+        } else {
+          mejorPrecio = precioRM;
+          mejorProveedor = 'Empate';
+        }
+      } else if (tieneStockRM) {
+        mejorPrecio = precioRM;
+        mejorProveedor = 'RM';
+      } else if (tieneStockSolis) {
+        mejorPrecio = precioSolis;
+        mejorProveedor = 'Solís';
+      } else if (precioRM !== null && precioSolis !== null) {
+        mejorPrecio = Math.min(precioRM, precioSolis);
+        mejorProveedor = precioRM <= precioSolis ? 'RM (sin stock)' : 'Solís (sin stock)';
+      } else if (precioRM !== null) {
+        mejorPrecio = precioRM;
+        mejorProveedor = 'RM (sin stock)';
+      } else if (precioSolis !== null) {
+        mejorPrecio = precioSolis;
+        mejorProveedor = 'Solís (sin stock)';
+      }
+
+      const manualUSD = typeof item.precioSugeridoManual === 'number' && item.precioSugeridoManual > 0
+        ? item.precioSugeridoManual
+        : null;
+
+      const sugeridoUSD = manualUSD !== null
+        ? Number(manualUSD.toFixed(2))
+        : (mejorPrecio !== null ? Number((mejorPrecio * (1 + MARGEN_SUGERIDO_PCT)).toFixed(2)) : null);
+
+      const sugeridoCordobas = sugeridoUSD !== null ? Math.round(sugeridoUSD * tasaCambio) : null;
+
+      const cambios = [item.rm?.cambio, item.solis?.cambio].filter(Boolean);
+      const subio = cambios.includes('SUBIÓ');
+      const bajo = cambios.includes('BAJÓ');
+      const nuevo = cambios.includes('NUEVO');
+
+      return {
+        stockRM,
+        precioRM,
+        stockSolis,
+        precioSolis,
+        disponibilidad,
+        conStock: stockRM > 0 || stockSolis > 0,
+        mejorPrecio,
+        mejorProveedor,
+        sugeridoUSD,
+        sugeridoCordobas,
+        esSugeridoManual: manualUSD !== null,
+        subio,
+        bajo,
+        nuevo,
+        cambios
+      };
+    }
+
+    window.guardarPrecioSugeridoManual = function (id, valorInput) {
+      const item = catalogo.find((x) => x.id === id);
+      if (!item) return;
+
+      const limpio = String(valorInput ?? '').trim();
+      if (limpio === '') {
+        item.precioSugeridoManual = null;
+        guardarEstado();
+        renderizar();
+        abrirDetalle(id);
+        mostrarAviso('Precio sugerido vuelto a cálculo automático (+15%).', 'info');
+        return;
+      }
+
+      const num = parseFloat(limpio);
+      if (isNaN(num) || num <= 0) {
+        mostrarAviso('Ingresa un precio válido mayor a 0 en US$.', 'alerta');
+        return;
+      }
+
+      item.precioSugeridoManual = Number(num.toFixed(2));
+      guardarEstado();
+      renderizar();
+      abrirDetalle(id);
+      mostrarAviso(`Precio sugerido actualizado a $${item.precioSugeridoManual.toFixed(2)} para ${item.modelo}.`, 'exito');
+    };
+
+    function obtenerArticulosFiltrados() {
+      const tokens = normalizarTextoBusqueda(textoBusqueda)
+        .split(/\s+/)
+        .filter(Boolean);
+
+      const lista = catalogo.filter((item) => {
+        const info = analizarArticulo(item);
+
+        if (filtroActivo === 'con_stock' && !info.conStock) return false;
+        if (filtroActivo === 'ambos' && info.disponibilidad !== 'Ambos') return false;
+        if (filtroActivo === 'solo_rm' && info.disponibilidad !== 'Solo RM') return false;
+        if (filtroActivo === 'solo_solis' && info.disponibilidad !== 'Solo Solís') return false;
+        if (filtroActivo === 'subio' && !info.subio) return false;
+        if (filtroActivo === 'bajo' && !info.bajo) return false;
+        if (filtroActivo === 'nuevo' && !info.nuevo) return false;
+
+        if (tokens.length > 0) {
+          const textoIndexado = normalizarTextoBusqueda([
+            item.marca,
+            item.categoria,
+            item.modelo,
+            item.detalle,
+            item.condicion,
+            item.rm?.colores || '',
+            item.solis?.colores || '',
+            item.solis?.disp || ''
+          ].join(' '));
+
+          const coincideTodo = tokens.every((t) => textoIndexado.includes(t));
+          if (!coincideTodo) return false;
+        }
+
+        return true;
+      });
+
+      lista.sort((a, b) => {
+        const infoA = analizarArticulo(a);
+        const infoB = analizarArticulo(b);
+
+        if (ordenActual === 'precio_asc') {
+          const pa = infoA.mejorPrecio ?? Number.MAX_SAFE_INTEGER;
+          const pb = infoB.mejorPrecio ?? Number.MAX_SAFE_INTEGER;
+          return pa - pb;
+        }
+        if (ordenActual === 'precio_desc') {
+          const pa = infoA.mejorPrecio ?? -1;
+          const pb = infoB.mejorPrecio ?? -1;
+          return pb - pa;
+        }
+        if (ordenActual === 'marca_asc') {
+          return `${a.marca} ${a.modelo}`.localeCompare(`${b.marca} ${b.modelo}`, 'es');
+        }
+
+        if (infoA.conStock !== infoB.conStock) {
+          return infoA.conStock ? -1 : 1;
+        }
+        if (infoA.disponibilidad === 'Ambos' && infoB.disponibilidad !== 'Ambos') return -1;
+        if (infoB.disponibilidad === 'Ambos' && infoA.disponibilidad !== 'Ambos') return 1;
+        return `${a.marca} ${a.modelo}`.localeCompare(`${b.marca} ${b.modelo}`, 'es');
+      });
+
+      return lista;
+    }
+
+    function badgeCambioHTML(etiqueta) {
+      if (!etiqueta) return '';
+      if (etiqueta === 'SUBIÓ') {
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">▲ SUBIÓ</span>`;
+      }
+      if (etiqueta === 'BAJÓ') {
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">▼ BAJÓ</span>`;
+      }
+      if (etiqueta === 'NUEVO') {
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-700">★ NUEVO</span>`;
+      }
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">SIN CAMBIO</span>`;
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderizar() {
+      const filtrados = obtenerArticulosFiltrados();
+      const totalConStock = filtrados.filter((x) => analizarArticulo(x).conStock).length;
+      const totalCatalogoConStock = catalogo.filter((x) => analizarArticulo(x).conStock).length;
+
+      elSubtitulo.textContent = `${catalogo.length} artículos unificados · ${totalCatalogoConStock} con existencia · Tasa C$ ${tasaCambio.toFixed(2)}`;
+      elContador.textContent = `${filtrados.length} ${filtrados.length === 1 ? 'artículo' : 'artículos'}`;
+      elResumenStock.textContent = `${totalConStock} con existencia`;
+      elBtnLimpiar.classList.toggle('hidden', textoBusqueda.trim().length === 0);
+
+      if (filtrados.length === 0) {
+        elGrid.innerHTML = '';
+        elEstadoVacio.classList.remove('hidden');
+        return;
+      }
+
+      elEstadoVacio.classList.add('hidden');
+
+      const limiteVista = (!textoBusqueda.trim() && filtroActivo === 'todos' && filtrados.length > 120) ? 120 : filtrados.length;
+      const visibles = filtrados.slice(0, limiteVista);
+
+      const tarjetasHTML = visibles.map((item) => {
+        const info = analizarArticulo(item);
+        const cambioPrincipal = item.solis?.cambio === 'SUBIÓ' || item.rm?.cambio === 'SUBIÓ'
+          ? 'SUBIÓ'
+          : (item.solis?.cambio === 'BAJÓ' || item.rm?.cambio === 'BAJÓ'
+            ? 'BAJÓ'
+            : (item.solis?.cambio === 'NUEVO' || item.rm?.cambio === 'NUEVO' ? 'NUEVO' : ''));
+
+        const dispBadgeClase =
+          info.disponibilidad === 'Ambos'
+            ? 'bg-teal-100 text-teal-800'
+            : info.disponibilidad === 'Solo RM'
+              ? 'bg-blue-100 text-blue-800'
+              : info.disponibilidad === 'Solo Solís'
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-slate-200 text-slate-600';
+
+        const ganadorBadgeClase =
+          info.mejorProveedor.startsWith('RM')
+            ? 'bg-blue-600 text-white'
+            : info.mejorProveedor.startsWith('Solís')
+              ? 'bg-brandTeal text-white'
+              : info.mejorProveedor === 'Empate'
+                ? 'bg-indigo-600 text-white'
+                : 'bg-slate-500 text-white';
+
+        return `
+          <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between gap-3 hover:border-teal-600/50 transition">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">${escapeHTML(item.marca)}</span>
+                  <span class="text-slate-300">•</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">${escapeHTML(item.condicion || 'Nuevo')}</span>
+                  ${badgeCambioHTML(cambioPrincipal)}
+                </div>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${dispBadgeClase}">
+                  ${escapeHTML(info.disponibilidad)}
+                </span>
+              </div>
+
+              <h2 class="text-base font-bold text-slate-900 mt-1.5 leading-snug">
+                ${escapeHTML(item.modelo)}
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">${escapeHTML(item.detalle || item.categoria)}</p>
+
+              <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+                <div>
+                  <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Mejor Costo</span>
+                  <div class="flex items-baseline gap-1.5 mt-0.5">
+                    <span class="text-lg font-extrabold text-slate-900">
+                      ${info.mejorPrecio !== null ? '$' + info.mejorPrecio.toFixed(2) : 'N/D'}
+                    </span>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${ganadorBadgeClase}">
+                      ${escapeHTML(info.mejorProveedor)}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="text-right">
+                  <span class="block text-[10px] font-bold uppercase tracking-wider text-brandTeal">
+                    Público Sugerido ${info.esSugeridoManual ? '(Editado)' : ''}
+                  </span>
+                  <div class="text-base font-extrabold text-brandTeal mt-0.5">
+                    ${info.sugeridoUSD !== null ? '$' + info.sugeridoUSD.toFixed(2) : '—'}
+                  </div>
+                  <div class="text-xs font-bold text-slate-700">
+                    ${info.sugeridoCordobas !== null ? 'C$ ' + info.sugeridoCordobas.toLocaleString('es-NI') : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+                <div class="p-2 rounded-xl border ${info.stockRM > 0 ? 'border-blue-200 bg-blue-50/40' : 'border-slate-100 bg-slate-50/60'}">
+                  <div class="flex items-center justify-between font-bold text-slate-700">
+                    <span>RM</span>
+                    <span class="${info.stockRM > 0 ? 'text-blue-700' : 'text-slate-400'}">${info.stockRM > 0 ? info.stockRM + ' u.' : '0 u.'}</span>
+                  </div>
+                  <div class="font-bold text-slate-900 mt-0.5">
+                    ${info.precioRM !== null ? '$' + info.precioRM.toFixed(2) : 'Sin precio'}
+                  </div>
+                  <div class="text-[11px] text-slate-500 truncate mt-0.5" title="${escapeHTML(item.rm?.colores || '-')}">
+                    ${escapeHTML(item.rm?.colores || '-')}
+                  </div>
+                </div>
+
+                <div class="p-2 rounded-xl border ${info.stockSolis > 0 ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-100 bg-slate-50/60'}">
+                  <div class="flex items-center justify-between font-bold text-slate-700">
+                    <span>Solís</span>
+                    <span class="${info.stockSolis > 0 ? 'text-emerald-700' : 'text-slate-400'}">${info.stockSolis > 0 ? info.stockSolis + ' u.' : '0 u.'}</span>
+                  </div>
+                  <div class="font-bold text-slate-900 mt-0.5">
+                    ${info.precioSolis !== null ? '$' + info.precioSolis.toFixed(2) : 'Sin precio'}
+                  </div>
+                  <div class="text-[11px] text-slate-500 truncate mt-0.5" title="${escapeHTML(item.solis?.disp || '-')}">
+                    ${escapeHTML(item.solis?.disp || item.solis?.colores || '-')}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onclick="abrirDetalle('${item.id}')"
+                class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition"
+              >
+                Detalle / Precio
+              </button>
+              <button
+                type="button"
+                onclick="copiarCotizacion('${item.id}')"
+                class="flex-1 py-2 px-3 rounded-xl bg-brandTeal hover:bg-brandTealHover text-white text-xs font-bold transition flex items-center justify-center gap-1"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span>Copiar cotización</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      const avisoLimite = filtrados.length > limiteVista
+        ? `<div class="col-span-full text-center py-3 text-xs text-slate-500 font-medium">
+             Mostrando los primeros ${limiteVista} de ${filtrados.length} artículos. Escribe en el buscador o usa un filtro para ver más.
+           </div>`
+        : '';
+
+      elGrid.innerHTML = tarjetasHTML + avisoLimite;
+    }
+
+    function armarTextoCotizacion(item) {
+      const info = analizarArticulo(item);
+      const lineas = [
+        `*${item.marca} ${item.modelo}* (${item.detalle || '-'} · ${item.condicion || 'Nuevo'})`,
+        info.sugeridoUSD !== null
+          ? `Precio sugerido: *$${info.sugeridoUSD.toFixed(2)}* (aprox. *C$ ${info.sugeridoCordobas.toLocaleString('es-NI')}*)`
+          : 'Consultar precio vigente',
+        `Disponibilidad: ${info.disponibilidad} (RM: ${info.stockRM} u. | Solís: ${info.stockSolis} u.)`
+      ];
+      if (item.solis?.colores && item.solis.colores !== '-') {
+        lineas.push(`Colores Solís: ${item.solis.colores}`);
+      }
+      return lineas.join('\n');
+    }
+
+    function copiarTextoPortapapeles(texto) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(texto).catch(() => copiarFallback(texto));
+      } else {
+        copiarFallback(texto);
+      }
+    }
+
+    function copiarFallback(texto) {
+      const area = document.createElement('textarea');
+      area.value = texto;
+      area.style.position = 'fixed';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand('copy');
+      } catch (e) {
+        console.warn('Copia no soportada:', e);
+      }
+      document.body.removeChild(area);
+    }
+
+    window.copiarCotizacion = function (id) {
+      const item = catalogo.find((x) => x.id === id);
+      if (!item) return;
+      const texto = armarTextoCotizacion(item);
+      copiarTextoPortapapeles(texto);
+      mostrarAviso(`Cotización copiada al portapapeles: ${item.marca} ${item.modelo} (${item.detalle || ''}).`, 'exito');
+    };
+
+    window.abrirDetalle = function (id) {
+      const item = catalogo.find((x) => x.id === id);
+      if (!item) return;
+      const info = analizarArticulo(item);
+      const valorManualActual = typeof item.precioSugeridoManual === 'number' && item.precioSugeridoManual > 0
+        ? item.precioSugeridoManual
+        : '';
+
+      elModalDetalleContenido.innerHTML = `
+        <div class="bg-brandDark text-white px-5 py-4 flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-teal-300">${escapeHTML(item.marca)} · ${escapeHTML(item.categoria)}</span>
+            <h3 class="text-lg font-extrabold leading-tight">${escapeHTML(item.modelo)}</h3>
+          </div>
+          <button type="button" onclick="cerrarDetalle()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200" aria-label="Cerrar detalle">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-4 text-sm">
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-700">Detalle: ${escapeHTML(item.detalle || '-')}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-700">Condición: ${escapeHTML(item.condicion || 'Nuevo')}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-teal-100 font-bold text-teal-800">Existencia: ${escapeHTML(info.disponibilidad)}</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+            <div>
+              <span class="text-[11px] font-bold text-slate-400 uppercase">Mejor Costo</span>
+              <div class="text-xl font-extrabold text-slate-900">${info.mejorPrecio !== null ? '$' + info.mejorPrecio.toFixed(2) : 'N/D'}</div>
+              <span class="text-xs font-semibold text-slate-600">Proveedor: ${escapeHTML(info.mejorProveedor)}</span>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] font-bold text-brandTeal uppercase">${info.esSugeridoManual ? 'Sugerido Editado' : 'Sugerido (+15%)'}</span>
+              <div class="text-xl font-extrabold text-brandTeal">${info.sugeridoUSD !== null ? '$' + info.sugeridoUSD.toFixed(2) : '—'}</div>
+              <div class="text-xs font-bold text-slate-700">${info.sugeridoCordobas !== null ? 'C$ ' + info.sugeridoCordobas.toLocaleString('es-NI') : ''}</div>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-2">
+            <label for="inputSugeridoManual" class="block text-xs font-bold text-slate-700">
+              Precio sugerido personalizado (US$) — vacío = automático +15%
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="inputSugeridoManual"
+                type="number"
+                step="0.01"
+                min="0"
+                value="${valorManualActual}"
+                placeholder="Ej. 152.00"
+                class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brandTeal"
+              />
+              <button
+                type="button"
+                onclick="guardarPrecioSugeridoManual('${item.id}', document.getElementById('inputSugeridoManual').value)"
+                class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition"
+              >
+                Guardar
+              </button>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-blue-200 bg-blue-50/30 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-blue-900">Proveedor RM</span>
+              ${badgeCambioHTML(item.rm?.cambio)}
+            </div>
+            <p class="text-xs text-slate-700">Precio actual: <strong>${info.precioRM !== null ? '$' + info.precioRM.toFixed(2) : 'Sin precio'}</strong> · Anterior: ${typeof item.rm?.precioAnt === 'number' ? '$' + item.rm.precioAnt.toFixed(2) : '—'}</p>
+            <p class="text-xs text-slate-700">Stock: <strong>${info.stockRM} u.</strong> · Colores: ${escapeHTML(item.rm?.colores || '-')}</p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/30 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-emerald-900">Proveedor Solís</span>
+              ${badgeCambioHTML(item.solis?.cambio)}
+            </div>
+            <p class="text-xs text-slate-700">Precio actual: <strong>${info.precioSolis !== null ? '$' + info.precioSolis.toFixed(2) : 'Sin precio'}</strong> · Anterior: ${typeof item.solis?.precioAnt === 'number' ? '$' + item.solis.precioAnt.toFixed(2) : '—'}</p>
+            <p class="text-xs text-slate-700">Stock est.: <strong>${info.stockSolis} u.</strong> · Disponibilidad: ${escapeHTML(item.solis?.disp || '-')}</p>
+            <p class="text-xs text-slate-700">Colores: ${escapeHTML(item.solis?.colores || '-')}</p>
+          </div>
+
+          <button
+            type="button"
+            onclick="copiarCotizacion('${item.id}'); cerrarDetalle();"
+            class="w-full py-3 rounded-2xl bg-brandTeal hover:bg-brandTealHover text-white font-bold text-sm transition"
+          >
+            Copiar cotización para WhatsApp
+          </button>
+        </div>
+      `;
+      elModalDetalle.classList.remove('hidden');
+    };
+
+    window.cerrarDetalle = function () {
+      elModalDetalle.classList.add('hidden');
+    };
+
+    function calcularEstadoCambio(precioAnterior, precioNuevo) {
+      const tieneNuevo = typeof precioNuevo === 'number' && !isNaN(precioNuevo) && precioNuevo > 0;
+      if (!tieneNuevo) return { cambio: '', varPrecio: 0 };
+
+      const tieneAnterior = typeof precioAnterior === 'number' && !isNaN(precioAnterior) && precioAnterior > 0;
+      if (!tieneAnterior) return { cambio: 'NUEVO', varPrecio: 0 };
+
+      const diff = Number((precioNuevo - precioAnterior).toFixed(2));
+      if (diff > 0) return { cambio: 'SUBIÓ', varPrecio: diff };
+      if (diff < 0) return { cambio: 'BAJÓ', varPrecio: diff };
+      return { cambio: 'SIN CAMBIO', varPrecio: 0 };
+    }
+
+    function parsearNumeroLimpio(val) {
+      if (typeof val === 'number') return isFinite(val) ? val : null;
+      if (!val) return null;
+      const limpio = String(val).replace(/[^0-9.-]/g, '');
+      const num = parseFloat(limpio);
+      return isFinite(num) ? num : null;
+    }
+
+    function extraerStockSolisTexto(disp, colores) {
+      const txt = `${disp || ''} ${colores || ''}`.toLowerCase();
+      if (txt.includes('más de 10') || txt.includes('mas de 10')) return 11;
+      const match = txt.match(/(\d+)\s*u/);
+      if (match) return parseInt(match[1], 10);
+      return 0;
+    }
+
+    async function sincronizarDesdeGoogleSheets(url) {
+      const limpia = (url || '').trim();
+      if (!limpia) {
+        mostrarAviso('Ingresa primero el enlace CSV publicado de Google Sheets.', 'alerta');
+        return;
+      }
+      if (typeof XLSX === 'undefined') {
+        mostrarAviso('Falta la librería para leer CSV.', 'alerta');
+        return;
+      }
+
+      try {
+        mostrarAviso('Sincronizando catálogo desde Google Sheets...', 'info');
+        const resp = await fetch(limpia, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const textoCSV = await resp.text();
+        const wb = XLSX.read(textoCSV, { type: 'string' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const filas = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+        if (!Array.isArray(filas) || filas.length === 0) {
+          throw new Error('La hoja CSV no tiene filas de productos.');
+        }
+
+        const mapaAnterior = new Map();
+        catalogo.forEach((x) => {
+          mapaAnterior.set(construirClaveFusion(x), x);
+        });
+
+        const filasConvertidas = filas
+          .map((row, idx) => {
+            const modelo = String(row.modelo || row.Modelo || row.producto || '').trim();
+            if (!modelo) return null;
+
+            const marca = String(row.marca || row.Marca || 'GENERAL').trim().toUpperCase();
+            const categoria = String(row.categoria || row.categoría || row.Categoria || 'General').trim();
+            const detalle = String(row.detalle || row.Detalle || row.capacidad || '-').trim() || '-';
+            const condicion = String(row.condicion || row.condición || row.Condicion || 'Nuevo').trim() || 'Nuevo';
+
+            const candidato = { modelo, detalle, condicion };
+            const clave = construirClaveFusion(candidato);
+            const previo = mapaAnterior.get(clave);
+
+            const precioRM = parsearNumeroLimpio(row.precio_rm ?? row.Precio_RM);
+            const stockRM = Math.max(0, Math.round(parsearNumeroLimpio(row.stock_rm ?? row.Stock_RM) ?? 0));
+            const coloresRM = String(row.colores_rm ?? row.Colores_RM ?? (stockRM > 0 ? 'Disponible' : '-')).trim() || '-';
+
+            const precioSolis = parsearNumeroLimpio(row.precio_solis ?? row.Precio_Solis);
+            const stockSolis = Math.max(0, Math.round(parsearNumeroLimpio(row.stock_solis ?? row.Stock_Solis) ?? 0));
+            const coloresSolis = String(row.colores_solis ?? row.Colores_Solis ?? (stockSolis > 0 ? 'Disponible' : '-')).trim() || '-';
+
+            const sugeridoManual = parsearNumeroLimpio(row.precio_sugerido ?? row.Precio_Sugerido);
+
+            const prevPrecioRM = previo?.rm?.precio ?? null;
+            const prevPrecioSolis = previo?.solis?.precio ?? null;
+            const estRM = calcularEstadoCambio(prevPrecioRM, precioRM);
+            const estSolis = calcularEstadoCambio(prevPrecioSolis, precioSolis);
+
+            return {
+              id: previo?.id || String(row.id || `tt-gs-${idx + 1}`),
+              marca,
+              categoria,
+              modelo,
+              detalle,
+              condicion,
+              precioSugeridoManual: sugeridoManual && sugeridoManual > 0 ? Number(sugeridoManual.toFixed(2)) : (previo?.precioSugeridoManual ?? null),
+              rm: {
+                stock: stockRM,
+                precio: precioRM && precioRM > 0 ? precioRM : null,
+                precioAnt: prevPrecioRM,
+                colores: coloresRM,
+                disp: stockRM > 0 ? `${stockRM} u. en RM` : (precioRM ? 'Sin stock RM' : 'No listado en RM'),
+                cambio: estRM.cambio,
+                varPrecio: estRM.varPrecio
+              },
+              solis: {
+                stock: stockSolis,
+                precio: precioSolis && precioSolis > 0 ? precioSolis : null,
+                precioAnt: prevPrecioSolis,
+                colores: coloresSolis,
+                disp: stockSolis > 0 ? `Listo para llevar · ${stockSolis} u.` : (precioSolis ? 'En camino' : 'No listado en Solís'),
+                cambio: estSolis.cambio,
+                varPrecio: estSolis.varPrecio
+              }
+            };
+          })
+          .filter(Boolean);
+
+        const nuevoCatalogo = fusionarVariantesEquivalentes(filasConvertidas);
+
+        if (nuevoCatalogo.length === 0) {
+          throw new Error('No se encontraron modelos válidos en la columna "modelo".');
+        }
+
+        urlSheetsCSV = limpia;
+        catalogo = nuevoCatalogo;
+        actualizarVisibilidadSyncRapido();
+        guardarEstado();
+        renderizar();
+        elModalActualizar.classList.add('hidden');
+        mostrarAviso(`Catálogo sincronizado desde Google Sheets (${catalogo.length} artículos).`, 'exito');
+      } catch (err) {
+        mostrarAviso(`No se pudo sincronizar con Google Sheets: ${err.message || err}. Se conservan los datos guardados.`, 'alerta');
+      }
+    }
+
+    async function importarArchivoRM(file) {
+      if (!file || typeof XLSX === 'undefined') {
+        mostrarAviso('No se pudo leer el archivo o falta la librería de Excel.', 'alerta');
+        return;
+      }
+
+      try {
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const filas = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        catalogo.forEach((item) => {
+          if (typeof item.rm?.precio === 'number' && item.rm.precio > 0) {
+            item.rm.precioAnt = item.rm.precio;
+          }
+        });
+
+        let marcaActual = 'GENERAL';
+        let actualizados = 0;
+        let agregados = 0;
+
+        for (let i = 1; i < filas.length; i++) {
+          const fila = filas[i];
+          const modelo = String(fila[0] || '').trim();
+          const cap = String(fila[1] || '').trim() || '-';
+          const precioRaw = parsearNumeroLimpio(fila[2]);
+          const colores = String(fila[3] || '').trim() || '-';
+          const stockRaw = parsearNumeroLimpio(fila[4]);
+
+          if (!modelo || modelo.toLowerCase() === 'modelo') continue;
+
+          if (precioRaw === null && (modelo.toUpperCase().startsWith('MARCA ') || stockRaw === null)) {
+            marcaActual = modelo.toUpperCase().replace(/^MARCA\s+/i, '').trim() || 'GENERAL';
+            continue;
+          }
+
+          const stockNum = stockRaw !== null ? Math.max(0, Math.round(stockRaw)) : 0;
+          const precioNum = precioRaw !== null && precioRaw > 0 ? precioRaw : null;
+          const claveBuscada = construirClaveFusion({ modelo, detalle: cap, condicion: 'Nuevo' });
+
+          let existente = catalogo.find((x) => construirClaveFusion(x) === claveBuscada);
+
+          if (existente) {
+            const est = calcularEstadoCambio(existente.rm?.precioAnt, precioNum);
+            existente.rm = {
+              stock: stockNum,
+              precio: precioNum,
+              precioAnt: existente.rm?.precioAnt ?? null,
+              colores,
+              disp: stockNum > 0 ? `${stockNum} u. en RM` : (precioNum !== null ? 'Sin stock RM' : 'No listado en RM'),
+              cambio: est.cambio,
+              varPrecio: est.varPrecio
+            };
+            actualizados++;
+          } else {
+            const est = calcularEstadoCambio(null, precioNum);
+            catalogo.push({
+              id: `tt-rm-${Date.now()}-${i}`,
+              marca: marcaActual,
+              categoria: 'Celulares',
+              modelo,
+              detalle: cap,
+              condicion: 'Nuevo',
+              precioSugeridoManual: null,
+              rm: {
+                stock: stockNum,
+                precio: precioNum,
+                precioAnt: null,
+                colores,
+                disp: stockNum > 0 ? `${stockNum} u. en RM` : 'Sin stock RM',
+                cambio: est.cambio,
+                varPrecio: est.varPrecio
+              },
+              solis: {
+                stock: 0,
+                precio: null,
+                precioAnt: null,
+                colores: '-',
+                disp: 'No listado en Solís',
+                cambio: '',
+                varPrecio: 0
+              }
+            });
+            agregados++;
+          }
+        }
+
+        catalogo = fusionarVariantesEquivalentes(catalogo);
+        guardarEstado();
+        renderizar();
+        elModalActualizar.classList.add('hidden');
+        mostrarAviso(`RM actualizado: ${actualizados} modelos actualizados y ${agregados} nuevos agregados.`, 'exito');
+      } catch (err) {
+        mostrarAviso(`Error al importar RM: ${err.message || err}`, 'alerta');
+      }
+    }
+
+    async function importarArchivoSolis(file) {
+      if (!file || typeof XLSX === 'undefined') {
+        mostrarAviso('No se pudo leer el archivo o falta la librería de Excel.', 'alerta');
+        return;
+      }
+
+      try {
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: 'array' });
+        const nombreHoja = wb.SheetNames.includes('Catálogo') ? 'Catálogo' : wb.SheetNames[0];
+        const ws = wb.Sheets[nombreHoja];
+        const filas = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        catalogo.forEach((item) => {
+          if (typeof item.solis?.precio === 'number' && item.solis.precio > 0) {
+            item.solis.precioAnt = item.solis.precio;
+          }
+        });
+
+        let actualizados = 0;
+        let agregados = 0;
+
+        for (let i = 3; i < filas.length; i++) {
+          const fila = filas[i];
+          const cat = String(fila[1] || '').trim();
+          const marca = String(fila[3] || '').trim() || 'GENERAL';
+          const prod = String(fila[4] || '').trim();
+          const det = String(fila[5] || '').trim() || '-';
+          const cond = String(fila[6] || '').trim() || 'Nuevo';
+          const colores = String(fila[7] || '').trim() || '-';
+          const disp = String(fila[8] || '').trim() || '-';
+          const precioRaw = parsearNumeroLimpio(fila[9]);
+
+          if (!cat || cat.toLowerCase() === 'categoría' || !prod) continue;
+
+          const precioNum = precioRaw !== null && precioRaw > 0 ? precioRaw : null;
+          const stockNum = extraerStockSolisTexto(disp, colores);
+          const claveBuscada = construirClaveFusion({ modelo: prod, detalle: det, condicion: cond });
+
+          const existente = catalogo.find((x) => construirClaveFusion(x) === claveBuscada);
+
+          if (existente) {
+            const est = calcularEstadoCambio(existente.solis?.precioAnt, precioNum);
+            existente.solis = {
+              stock: stockNum,
+              precio: precioNum,
+              precioAnt: existente.solis?.precioAnt ?? null,
+              colores,
+              disp,
+              cambio: est.cambio,
+              varPrecio: est.varPrecio
+            };
+            actualizados++;
+          } else {
+            const est = calcularEstadoCambio(null, precioNum);
+            catalogo.push({
+              id: `tt-so-${Date.now()}-${i}`,
+              marca: marca.toUpperCase(),
+              categoria: cat,
+              modelo: prod,
+              detalle: det,
+              condicion: cond,
+              precioSugeridoManual: null,
+              rm: {
+                stock: 0,
+                precio: null,
+                precioAnt: null,
+                colores: '-',
+                disp: 'No listado en RM',
+                cambio: '',
+                varPrecio: 0
+              },
+              solis: {
+                stock: stockNum,
+                precio: precioNum,
+                precioAnt: null,
+                colores,
+                disp,
+                cambio: est.cambio,
+                varPrecio: est.varPrecio
+              }
+            });
+            agregados++;
+          }
+        }
+
+        catalogo = fusionarVariantesEquivalentes(catalogo);
+        guardarEstado();
+        renderizar();
+        elModalActualizar.classList.add('hidden');
+        mostrarAviso(`Solís actualizado: ${actualizados} artículos actualizados y ${agregados} nuevos agregados.`, 'exito');
+      } catch (err) {
+        mostrarAviso(`Error al importar Solís: ${err.message || err}`, 'alerta');
+      }
+    }
+
+    function exportarCatalogoExcel() {
+      if (typeof XLSX === 'undefined') {
+        mostrarAviso('No se pudo generar el Excel porque falta la librería SheetJS.', 'alerta');
+        return;
+      }
+
+      const filasExport = catalogo.map((item) => {
+        const info = analizarArticulo(item);
+        return {
+          Marca: item.marca,
+          Categoría: item.categoria,
+          Modelo: item.modelo,
+          Detalle: item.detalle,
+          Condición: item.condicion,
+          'Stock RM': info.stockRM,
+          'Precio RM (US$)': info.precioRM ?? '',
+          'Cambio RM': item.rm?.cambio || '',
+          'Stock Solís': info.stockSolis,
+          'Precio Solís (US$)': info.precioSolis ?? '',
+          'Cambio Solís': item.solis?.cambio || '',
+          Existencia: info.disponibilidad,
+          'Mejor Costo (US$)': info.mejorPrecio ?? '',
+          'Mejor Proveedor': info.mejorProveedor,
+          'Sugerido (US$)': info.sugeridoUSD ?? '',
+          'Sugerido (C$)': info.sugeridoCordobas ?? ''
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(filasExport);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Consulta_RM_Solis');
+      XLSX.writeFile(wb, 'TechTrend_Catalogo_Consulta.xlsx');
+      mostrarAviso('Archivo Excel descargado correctamente.', 'exito');
+    }
+
+    elBuscador.addEventListener('input', (e) => {
+      textoBusqueda = e.target.value;
+      renderizar();
+    });
+
+    elBtnLimpiar.addEventListener('click', () => {
+      textoBusqueda = '';
+      elBuscador.value = '';
+      elBuscador.focus();
+      renderizar();
+    });
+
+    document.getElementById('btnResetFiltros').addEventListener('click', () => {
+      textoBusqueda = '';
+      elBuscador.value = '';
+      filtroActivo = 'todos';
+      actualizarEstiloChips();
+      renderizar();
+    });
+
+    elTasaInput.addEventListener('change', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isNaN(val) && val > 0) {
+        tasaCambio = val;
+        guardarEstado();
+        renderizar();
+      } else {
+        e.target.value = tasaCambio.toFixed(2);
+      }
+    });
+
+    elOrdenSelect.addEventListener('change', (e) => {
+      ordenActual = e.target.value;
+      renderizar();
+    });
+
+    function actualizarEstiloChips() {
+      document.querySelectorAll('.chip-btn').forEach((btn) => {
+        const activo = btn.dataset.filtro === filtroActivo;
+        btn.classList.toggle('bg-brandTeal', activo);
+        btn.classList.toggle('text-white', activo);
+        btn.classList.toggle('shadow-sm', activo);
+        btn.classList.toggle('bg-slate-800', !activo);
+        btn.classList.toggle('text-slate-200', !activo);
+      });
+    }
+
+    document.querySelectorAll('.chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        filtroActivo = btn.dataset.filtro;
+        actualizarEstiloChips();
+        renderizar();
+      });
+    });
+
+    document.getElementById('btnAbrirImportar').addEventListener('click', () => {
+      elInputUrlSheets.value = urlSheetsCSV;
+      elModalActualizar.classList.remove('hidden');
+    });
+
+    document.getElementById('btnCerrarModal').addEventListener('click', () => {
+      elModalActualizar.classList.add('hidden');
+    });
+
+    document.getElementById('btnSincronizarSheets').addEventListener('click', () => {
+      sincronizarDesdeGoogleSheets(elInputUrlSheets.value);
+    });
+
+    elBtnSyncRapido.addEventListener('click', () => {
+      sincronizarDesdeGoogleSheets(urlSheetsCSV);
+    });
+
+    document.getElementById('btnCerrarAviso').addEventListener('click', ocultarAviso);
+
+    document.getElementById('inputArchivoRM').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        importarArchivoRM(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('inputArchivoSolis').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        importarArchivoSolis(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('btnExportarExcel').addEventListener('click', exportarCatalogoExcel);
+
+    document.getElementById('btnRestaurarBase').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY_ITEMS);
+      catalogo = fusionarVariantesEquivalentes(generarCatalogoBase());
+      guardarEstado();
+      renderizar();
+      elModalActualizar.classList.add('hidden');
+      mostrarAviso('Se restauraron los artículos base de RM y Solís.', 'info');
+    });
+
+    elModalActualizar.addEventListener('click', (e) => {
+      if (e.target === elModalActualizar) elModalActualizar.classList.add('hidden');
+    });
+    elModalDetalle.addEventListener('click', (e) => {
+      if (e.target === elModalDetalle) cerrarDetalle();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      cargarEstadoInicial();
+      renderizar();
+      if (urlSheetsCSV) {
+        sincronizarDesdeGoogleSheets(urlSheetsCSV);
+      }
+    });
+  </script>
+</body>
+</html>
