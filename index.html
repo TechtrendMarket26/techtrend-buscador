@@ -137,7 +137,32 @@
         <span id="resumenStockTexto">0 con existencia</span>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl bg-white border border-slate-300 p-0.5 shadow-2xs">
+          <button
+            id="btnVistaTarjetas"
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold transition bg-brandTeal text-white"
+          >
+            Tarjetas
+          </button>
+          <button
+            id="btnVistaLista"
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-700 hover:bg-slate-100"
+          >
+            Lista / Tabla
+          </button>
+        </div>
+
+        <button
+          id="btnSubirNubeBarra"
+          type="button"
+          class="hidden px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition items-center gap-1"
+        >
+          <span>Subir cambios a nube</span>
+        </button>
+
         <label class="sr-only" for="ordenSelect">Ordenar por</label>
         <select
           id="ordenSelect"
@@ -157,6 +182,27 @@
     </div>
 
     <div id="gridArticulos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    <div id="tablaArticulosWrapper" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <span>Edita el <strong>Sugerido (US$)</strong> directamente en cada fila y pulsa <strong>Guardar</strong> (o Enter). Vacío = automático +15%.</span>
+        <span id="contadorCambiosPendientes" class="font-bold text-indigo-700"></span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-brandDark text-white text-[11px] uppercase tracking-wider">
+              <th class="py-2.5 px-3 font-bold">Artículo</th>
+              <th class="py-2.5 px-2.5 font-bold">Stock</th>
+              <th class="py-2.5 px-2.5 font-bold">Mejor Costo</th>
+              <th class="py-2.5 px-2.5 font-bold">Sugerido (US$)</th>
+              <th class="py-2.5 px-2.5 font-bold">Sugerido (C$)</th>
+              <th class="py-2.5 px-3 font-bold text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyArticulos" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
 
     <div id="estadoVacio" class="hidden bg-white rounded-2xl p-8 text-center shadow-sm border border-slate-200 mt-4">
       <p class="text-base font-bold text-slate-800">No encontramos artículos con ese criterio</p>
@@ -212,7 +258,7 @@
             <span id="estadoConexionNube" class="text-[11px] font-bold text-slate-500">Sin configurar</span>
           </div>
           <p class="text-xs text-slate-600">
-            Conecta tu <strong>Project URL</strong> y <strong>anon public key</strong> de Supabase para que tú guardes cambios y el vendedor los vea al entrar o tocar <strong>Sync</strong>.
+            Pega tu <strong>Project URL</strong> y <strong>anon public key</strong> de Supabase. Deja <strong>Modo vendedor</strong> desmarcado para que <strong>tanto tú como tu vendedor</strong> puedan ver los cambios y editar precios sugeridos.
           </p>
           <div class="grid grid-cols-1 gap-2">
             <input
@@ -422,6 +468,7 @@
     let filtroActivo = 'todos';
     let textoBusqueda = '';
     let ordenActual = 'relevancia';
+    let vistaActual = 'tarjetas';
     let tasaCambio = 37.15;
     let urlSheetsCSV = DEFAULT_SHEETS_CSV_URL;
     let supabaseUrl = DEFAULT_SUPABASE_URL;
@@ -435,6 +482,11 @@
     const elTasaInput = document.getElementById('tasaInput');
     const elOrdenSelect = document.getElementById('ordenSelect');
     const elGrid = document.getElementById('gridArticulos');
+    const elTablaWrapper = document.getElementById('tablaArticulosWrapper');
+    const elTbodyArticulos = document.getElementById('tbodyArticulos');
+    const elBtnVistaTarjetas = document.getElementById('btnVistaTarjetas');
+    const elBtnVistaLista = document.getElementById('btnVistaLista');
+    const elBtnSubirNubeBarra = document.getElementById('btnSubirNubeBarra');
     const elEstadoVacio = document.getElementById('estadoVacio');
     const elContador = document.getElementById('contadorResultados');
     const elResumenStock = document.getElementById('resumenStockTexto');
@@ -841,6 +893,142 @@
         .replace(/"/g, '&quot;');
     }
 
+    window.guardarSugeridoEnLinea = function (id, valorInput, sincronizarNube = true) {
+      if (modoSoloConsulta) {
+        mostrarAviso('Modo vendedor activo: no se permiten ediciones de precio.', 'alerta');
+        return;
+      }
+      const item = catalogo.find((x) => x.id === id);
+      if (!item) return;
+
+      const limpio = String(valorInput ?? '').trim();
+      if (limpio === '') {
+        item.precioSugeridoManual = null;
+        guardarEstado();
+        renderizar();
+        mostrarAviso(`Sugerido de ${item.modelo} vuelto a cálculo automático (+15%).`, 'info');
+        if (sincronizarNube && tieneConfigSupabase()) {
+          subirCatalogoASupabase(catalogo, true);
+        }
+        return;
+      }
+
+      const num = parseFloat(limpio);
+      if (isNaN(num) || num <= 0) {
+        mostrarAviso('Ingresa un precio válido mayor a 0 en US$.', 'alerta');
+        return;
+      }
+
+      item.precioSugeridoManual = Number(num.toFixed(2));
+      guardarEstado();
+      renderizar();
+      mostrarAviso(`Guardado $${item.precioSugeridoManual.toFixed(2)} para ${item.modelo}.`, 'exito');
+      if (sincronizarNube && tieneConfigSupabase()) {
+        subirCatalogoASupabase(catalogo, true);
+      }
+    };
+
+    function renderTabla(filtrados) {
+      if (!elTbodyArticulos) return;
+      const limiteVista = (!textoBusqueda.trim() && filtroActivo === 'todos' && filtrados.length > 250) ? 250 : filtrados.length;
+      const visibles = filtrados.slice(0, limiteVista);
+
+      const filasHTML = visibles.map((item, idx) => {
+        const info = analizarArticulo(item);
+        const inputId = `sug-inline-${item.id}`;
+        const valManual = typeof item.precioSugeridoManual === 'number' && item.precioSugeridoManual > 0
+          ? item.precioSugeridoManual.toFixed(2)
+          : '';
+        const valMostrado = info.sugeridoUSD !== null ? info.sugeridoUSD.toFixed(2) : '';
+
+        return `
+          <tr class="${idx % 2 === 1 ? 'bg-slate-50/50' : 'bg-white'} hover:bg-teal-50/40 transition">
+            <td class="py-2.5 px-3 align-middle">
+              <div class="font-bold text-slate-900 leading-tight">${escapeHTML(item.modelo)}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">
+                <span class="font-bold text-slate-600">${escapeHTML(item.marca)}</span> · ${escapeHTML(item.detalle || '-')} · ${escapeHTML(item.condicion || 'Nuevo')}
+              </div>
+            </td>
+            <td class="py-2.5 px-2.5 align-middle whitespace-nowrap">
+              <div class="text-xs font-bold ${info.conStock ? 'text-teal-800' : 'text-slate-400'}">${escapeHTML(info.disponibilidad)}</div>
+              <div class="text-[11px] text-slate-500">RM: ${info.stockRM} · Solís: ${info.stockSolis}</div>
+            </td>
+            <td class="py-2.5 px-2.5 align-middle whitespace-nowrap">
+              <div class="font-extrabold text-slate-900">${info.mejorPrecio !== null ? '$' + info.mejorPrecio.toFixed(2) : 'N/D'}</div>
+              <div class="text-[11px] text-slate-500">${escapeHTML(info.mejorProveedor)}</div>
+            </td>
+            <td class="py-2.5 px-2.5 align-middle whitespace-nowrap">
+              ${modoSoloConsulta ? `
+                <span class="font-extrabold text-brandTeal">${info.sugeridoUSD !== null ? '$' + info.sugeridoUSD.toFixed(2) : '—'}</span>
+              ` : `
+                <div class="flex items-center gap-1">
+                  <span class="text-xs font-bold text-slate-400">$</span>
+                  <input
+                    id="${inputId}"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value="${valManual || valMostrado}"
+                    placeholder="Auto +15%"
+                    onkeydown="if(event.key==='Enter'){ event.preventDefault(); guardarSugeridoEnLinea('${item.id}', this.value); }"
+                    class="w-24 px-2 py-1 rounded-lg border ${info.esSugeridoManual ? 'border-teal-500 bg-teal-50/50 text-teal-950 font-extrabold' : 'border-slate-300 bg-white text-slate-800 font-semibold'} text-xs focus:outline-none focus:ring-2 focus:ring-brandTeal"
+                  />
+                </div>
+                <div class="text-[10px] mt-0.5 ${info.esSugeridoManual ? 'text-teal-700 font-bold' : 'text-slate-400'}">
+                  ${info.esSugeridoManual ? 'Personalizado' : 'Auto +15%'}
+                </div>
+              `}
+            </td>
+            <td class="py-2.5 px-2.5 align-middle whitespace-nowrap font-bold text-slate-800">
+              ${info.sugeridoCordobas !== null ? 'C$ ' + info.sugeridoCordobas.toLocaleString('es-NI') : '—'}
+            </td>
+            <td class="py-2.5 px-3 align-middle whitespace-nowrap text-right">
+              <div class="inline-flex items-center gap-1.5">
+                ${modoSoloConsulta ? '' : `
+                  <button
+                    type="button"
+                    onclick="guardarSugeridoEnLinea('${item.id}', document.getElementById('${inputId}').value)"
+                    class="px-2.5 py-1 rounded-lg bg-brandTeal hover:bg-brandTealHover text-white text-xs font-bold transition"
+                  >
+                    Guardar
+                  </button>
+                `}
+                <button
+                  type="button"
+                  onclick="copiarCotizacion('${item.id}')"
+                  title="Copiar cotización"
+                  class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
+                >
+                  Copiar
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const notaLimite = filtrados.length > limiteVista
+        ? `<tr><td colspan="6" class="py-2.5 px-3 text-center text-xs text-slate-500 bg-slate-50">
+             Mostrando ${limiteVista} de ${filtrados.length} artículos. Usa el buscador o los filtros para acotar.
+           </td></tr>`
+        : '';
+
+      elTbodyArticulos.innerHTML = filasHTML + notaLimite;
+    }
+
+    function actualizarEstiloVista() {
+      const esLista = vistaActual === 'lista';
+      elBtnVistaTarjetas.classList.toggle('bg-brandTeal', !esLista);
+      elBtnVistaTarjetas.classList.toggle('text-white', !esLista);
+      elBtnVistaTarjetas.classList.toggle('text-slate-700', esLista);
+      elBtnVistaTarjetas.classList.toggle('hover:bg-slate-100', esLista);
+
+      elBtnVistaLista.classList.toggle('bg-brandTeal', esLista);
+      elBtnVistaLista.classList.toggle('text-white', esLista);
+      elBtnVistaLista.classList.toggle('text-slate-700', !esLista);
+      elBtnVistaLista.classList.toggle('hover:bg-slate-100', !esLista);
+    }
+
     function renderizar() {
       const filtrados = obtenerArticulosFiltrados();
       const totalConStock = filtrados.filter((x) => analizarArticulo(x).conStock).length;
@@ -992,7 +1180,16 @@
            </div>`
         : '';
 
-      elGrid.innerHTML = tarjetasHTML + avisoLimite;
+      actualizarEstiloVista();
+      if (vistaActual === 'lista') {
+        elGrid.classList.add('hidden');
+        elTablaWrapper.classList.remove('hidden');
+        renderTabla(filtrados);
+      } else {
+        elTablaWrapper.classList.add('hidden');
+        elGrid.classList.remove('hidden');
+        elGrid.innerHTML = tarjetasHTML + avisoLimite;
+      }
     }
 
     function armarTextoCotizacion(item) {
@@ -1417,6 +1614,9 @@
         renderizar();
         elModalActualizar.classList.add('hidden');
         mostrarAviso(`RM actualizado: ${actualizados} modelos actualizados y ${agregados} nuevos agregados.`, 'exito');
+        if (tieneConfigSupabase()) {
+          subirCatalogoASupabase(catalogo, true);
+        }
       } catch (err) {
         mostrarAviso(`Error al importar RM: ${err.message || err}`, 'alerta');
       }
@@ -1513,6 +1713,9 @@
         renderizar();
         elModalActualizar.classList.add('hidden');
         mostrarAviso(`Solís actualizado: ${actualizados} artículos actualizados y ${agregados} nuevos agregados.`, 'exito');
+        if (tieneConfigSupabase()) {
+          subirCatalogoASupabase(catalogo, true);
+        }
       } catch (err) {
         mostrarAviso(`Error al importar Solís: ${err.message || err}`, 'alerta');
       }
@@ -1579,6 +1782,9 @@
         tasaCambio = val;
         guardarEstado();
         renderizar();
+        if (tieneConfigSupabase()) {
+          subirCatalogoASupabase(catalogo, true);
+        }
       } else {
         e.target.value = tasaCambio.toFixed(2);
       }
@@ -1627,6 +1833,11 @@
     }
 
     function actualizarIndicadorNube(textoExtra = '') {
+      if (elBtnSubirNubeBarra) {
+        const mostrarBarra = tieneConfigSupabase() && !modoSoloConsulta;
+        elBtnSubirNubeBarra.classList.toggle('hidden', !mostrarBarra);
+        elBtnSubirNubeBarra.classList.toggle('inline-flex', mostrarBarra);
+      }
       if (!elEstadoNube) return;
       if (!tieneConfigSupabase()) {
         elEstadoNube.textContent = 'Sin configurar';
@@ -1827,6 +2038,20 @@
         subirCatalogoASupabase(catalogo, true);
       }
     };
+
+    elBtnVistaTarjetas.addEventListener('click', () => {
+      vistaActual = 'tarjetas';
+      renderizar();
+    });
+
+    elBtnVistaLista.addEventListener('click', () => {
+      vistaActual = 'lista';
+      renderizar();
+    });
+
+    elBtnSubirNubeBarra.addEventListener('click', async () => {
+      await subirCatalogoASupabase(catalogo, false);
+    });
 
     window.addEventListener('DOMContentLoaded', () => {
       cargarEstadoInicial();
