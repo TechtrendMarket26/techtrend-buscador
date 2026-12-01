@@ -52,7 +52,7 @@
               TechTrend Market <span class="text-teal-300 font-semibold">— Precios y Existencias</span>
             </h1>
             <p id="subtituloEstado" class="text-[11px] sm:text-xs text-slate-300 truncate">
-              Cargando catálogo unificado RM y Solís...
+              Cargando catálogo unificado (local + nube Supabase)...
             </p>
           </div>
         </div>
@@ -206,6 +206,52 @@
           </div>
         </div>
 
+        <div class="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-900">Base Compartida en la Nube (Supabase)</span>
+            <span id="estadoConexionNube" class="text-[11px] font-bold text-slate-500">Sin configurar</span>
+          </div>
+          <p class="text-xs text-slate-600">
+            Conecta tu <strong>Project URL</strong> y <strong>anon public key</strong> de Supabase para que tú guardes cambios y el vendedor los vea al entrar o tocar <strong>Sync</strong>.
+          </p>
+          <div class="grid grid-cols-1 gap-2">
+            <input
+              id="inputSupabaseUrl"
+              type="url"
+              placeholder="https://xxxx.supabase.co"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brandTeal"
+            />
+            <input
+              id="inputSupabaseKey"
+              type="password"
+              placeholder="eyJhbGciOi... (anon public key)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brandTeal"
+            />
+          </div>
+          <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input id="chkModoSoloConsulta" type="checkbox" class="rounded border-slate-300 text-brandTeal focus:ring-brandTeal" />
+              <span>Modo vendedor (solo consulta / ocultar edición de precios)</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button
+              id="btnConectarYSubirSupabase"
+              type="button"
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition"
+            >
+              Guardar y subir catálogo a nube
+            </button>
+            <button
+              id="btnBajarSupabase"
+              type="button"
+              class="px-3.5 py-2 rounded-xl bg-brandTeal hover:bg-brandTealHover text-white text-xs font-bold transition"
+            >
+              Descargar desde nube
+            </button>
+          </div>
+        </div>
+
         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
           <div class="flex items-center justify-between gap-2">
             <div>
@@ -254,6 +300,12 @@
     const STORAGE_KEY_ITEMS = 'techtrend_catalogo_v1_items';
     const STORAGE_KEY_TASA = 'techtrend_tasa_cambio_v1';
     const STORAGE_KEY_SHEETS_URL = 'techtrend_sheets_csv_url_v1';
+    const STORAGE_KEY_SB_URL = 'techtrend_supabase_url_v1';
+    const STORAGE_KEY_SB_KEY = 'techtrend_supabase_anon_key_v1';
+    const STORAGE_KEY_SOLO_CONSULTA = 'techtrend_modo_solo_consulta_v1';
+
+    const DEFAULT_SUPABASE_URL = '';
+    const DEFAULT_SUPABASE_ANON_KEY = '';
     const MARGEN_SUGERIDO_PCT = 0.15;
 
     const DEFAULT_SHEETS_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSaRZO-02HwGtqFcobcZR3rD4DvMVCKzwxwksrfvbFW4SyhrcYM1dYrSPqhXhwK15GGCxQqsO-869dd/pub?output=csv';
@@ -372,6 +424,11 @@
     let ordenActual = 'relevancia';
     let tasaCambio = 37.15;
     let urlSheetsCSV = DEFAULT_SHEETS_CSV_URL;
+    let supabaseUrl = DEFAULT_SUPABASE_URL;
+    let supabaseAnonKey = DEFAULT_SUPABASE_ANON_KEY;
+    let modoSoloConsulta = false;
+    let supabaseClient = null;
+    let supabaseSdkPromise = null;
 
     const elBuscador = document.getElementById('buscadorInput');
     const elBtnLimpiar = document.getElementById('btnLimpiarBusqueda');
@@ -389,6 +446,10 @@
     const elBannerAvisoTexto = document.getElementById('bannerAvisoTexto');
     const elInputUrlSheets = document.getElementById('inputUrlSheets');
     const elBtnSyncRapido = document.getElementById('btnSyncRapido');
+    const elInputSupabaseUrl = document.getElementById('inputSupabaseUrl');
+    const elInputSupabaseKey = document.getElementById('inputSupabaseKey');
+    const elChkSoloConsulta = document.getElementById('chkModoSoloConsulta');
+    const elEstadoNube = document.getElementById('estadoConexionNube');
 
     function mostrarAviso(mensaje, tipo = 'info') {
       elBannerAviso.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-amber-50', 'border-amber-200', 'text-amber-900', 'bg-slate-100', 'border-slate-300', 'text-slate-800');
@@ -531,13 +592,16 @@
         localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(catalogo));
         localStorage.setItem(STORAGE_KEY_TASA, String(tasaCambio));
         localStorage.setItem(STORAGE_KEY_SHEETS_URL, urlSheetsCSV);
+        localStorage.setItem(STORAGE_KEY_SB_URL, supabaseUrl);
+        localStorage.setItem(STORAGE_KEY_SB_KEY, supabaseAnonKey);
+        localStorage.setItem(STORAGE_KEY_SOLO_CONSULTA, modoSoloConsulta ? '1' : '0');
       } catch (err) {
         console.warn('No se pudo guardar en localStorage:', err);
       }
     }
 
     function actualizarVisibilidadSyncRapido() {
-      const tieneUrl = Boolean(urlSheetsCSV && urlSheetsCSV.trim().length > 0);
+      const tieneUrl = Boolean((urlSheetsCSV && urlSheetsCSV.trim().length > 0) || tieneConfigSupabase());
       elBtnSyncRapido.classList.toggle('hidden', !tieneUrl);
       elBtnSyncRapido.classList.toggle('flex', tieneUrl);
     }
@@ -553,7 +617,21 @@
         const urlGuardada = localStorage.getItem(STORAGE_KEY_SHEETS_URL);
         urlSheetsCSV = (urlGuardada !== null ? urlGuardada : DEFAULT_SHEETS_CSV_URL).trim();
         elInputUrlSheets.value = urlSheetsCSV;
+
+        const sbUrlGuardada = localStorage.getItem(STORAGE_KEY_SB_URL);
+        supabaseUrl = (sbUrlGuardada !== null ? sbUrlGuardada : DEFAULT_SUPABASE_URL).trim();
+        elInputSupabaseUrl.value = supabaseUrl;
+
+        const sbKeyGuardada = localStorage.getItem(STORAGE_KEY_SB_KEY);
+        supabaseAnonKey = (sbKeyGuardada !== null ? sbKeyGuardada : DEFAULT_SUPABASE_ANON_KEY).trim();
+        elInputSupabaseKey.value = supabaseAnonKey;
+
+        const consultaGuardada = localStorage.getItem(STORAGE_KEY_SOLO_CONSULTA);
+        modoSoloConsulta = consultaGuardada === '1';
+        elChkSoloConsulta.checked = modoSoloConsulta;
+
         actualizarVisibilidadSyncRapido();
+        actualizarIndicadorNube();
 
         const itemsGuardados = localStorage.getItem(STORAGE_KEY_ITEMS);
         if (itemsGuardados) {
@@ -1004,6 +1082,7 @@
             </div>
           </div>
 
+          ${modoSoloConsulta ? '' : `
           <div class="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-2">
             <label for="inputSugeridoManual" class="block text-xs font-bold text-slate-700">
               Precio sugerido personalizado (US$) — vacío = automático +15%
@@ -1027,6 +1106,7 @@
               </button>
             </div>
           </div>
+          `}
 
           <div class="p-3.5 rounded-2xl border border-blue-200 bg-blue-50/30 space-y-1">
             <div class="flex items-center justify-between">
@@ -1181,7 +1261,15 @@
             const stockSolis = Math.max(0, Math.round(parsearNumeroLimpio(obtenerCampoFila(row, ['stock_solis', 'stock solís', 'stock solis'])) ?? 0));
             const coloresSolis = String(obtenerCampoFila(row, ['colores_solis', 'colores solís', 'colores solis']) || (stockSolis > 0 ? 'Disponible' : '-')).trim() || '-';
 
-            const sugeridoManual = parsearNumeroLimpio(obtenerCampoFila(row, ['sugerido (us$)', 'sugerido us$', 'precio_sugerido', 'sugerido']));
+            const sugeridoUSDRaw = parsearNumeroLimpio(obtenerCampoFila(row, ['sugerido (us$)', 'sugerido us$', 'precio_sugerido', 'sugerido']));
+            const sugeridoCSRaw = parsearNumeroLimpio(obtenerCampoFila(row, ['sugerido (c$)', 'sugerido c$', 'sugerido_c']));
+
+            let sugeridoHojaUSD = null;
+            if (sugeridoUSDRaw !== null && sugeridoUSDRaw > 0) {
+              sugeridoHojaUSD = Number(sugeridoUSDRaw.toFixed(2));
+            } else if (sugeridoCSRaw !== null && sugeridoCSRaw > 0 && tasaCambio > 0) {
+              sugeridoHojaUSD = Number((sugeridoCSRaw / tasaCambio).toFixed(2));
+            }
 
             const prevPrecioRM = previo?.rm?.precio ?? null;
             const prevPrecioSolis = previo?.solis?.precio ?? null;
@@ -1195,9 +1283,7 @@
               modelo,
               detalle,
               condicion,
-              precioSugeridoManual: sugeridoManual && sugeridoManual > 0
-                ? Number(sugeridoManual.toFixed(2))
-                : (previo?.precioSugeridoManual ?? null),
+              precioSugeridoManual: previo?.precioSugeridoManual ?? sugeridoHojaUSD,
               rm: {
                 stock: stockRM,
                 precio: precioRM && precioRM > 0 ? precioRM : null,
@@ -1535,8 +1621,139 @@
       sincronizarDesdeGoogleSheets(elInputUrlSheets.value);
     });
 
+
+    function tieneConfigSupabase(url = supabaseUrl, key = supabaseAnonKey) {
+      return Boolean((url || '').trim() && (key || '').trim());
+    }
+
+    function actualizarIndicadorNube(textoExtra = '') {
+      if (!elEstadoNube) return;
+      if (!tieneConfigSupabase()) {
+        elEstadoNube.textContent = 'Sin configurar';
+        elEstadoNube.className = 'text-[11px] font-bold text-slate-500';
+        return;
+      }
+      elEstadoNube.textContent = textoExtra || 'Configurado';
+      elEstadoNube.className = 'text-[11px] font-bold text-indigo-700';
+    }
+
+    async function obtenerClienteSupabase(url = supabaseUrl, key = supabaseAnonKey) {
+      const limpiaUrl = (url || '').trim();
+      const limpiaKey = (key || '').trim();
+      if (!limpiaUrl || !limpiaKey) {
+        throw new Error('Falta la Project URL o la anon public key de Supabase.');
+      }
+      if (!supabaseSdkPromise) {
+        supabaseSdkPromise = import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+      }
+      const mod = await supabaseSdkPromise;
+      if (!supabaseClient || supabaseClient._customUrl !== limpiaUrl || supabaseClient._customKey !== limpiaKey) {
+        supabaseClient = mod.createClient(limpiaUrl, limpiaKey);
+        supabaseClient._customUrl = limpiaUrl;
+        supabaseClient._customKey = limpiaKey;
+      }
+      return supabaseClient;
+    }
+
+    async function subirCatalogoASupabase(listaItems = catalogo, silencioso = false) {
+      if (!tieneConfigSupabase()) {
+        if (!silencioso) mostrarAviso('Configura primero la URL y anon key de Supabase.', 'alerta');
+        return false;
+      }
+      try {
+        const sb = await obtenerClienteSupabase();
+        const ahora = new Date().toISOString();
+        const filas = listaItems.map((item) => ({
+          clave_fusion: construirClaveFusion(item),
+          datos: item,
+          actualizado_en: ahora
+        }));
+
+        const tamanoLote = 200;
+        for (let i = 0; i < filas.length; i += tamanoLote) {
+          const lote = filas.slice(i, i + tamanoLote);
+          const { error } = await sb
+            .from('catalogo_articulos')
+            .upsert(lote, { onConflict: 'clave_fusion' });
+          if (error) throw error;
+        }
+
+        await sb
+          .from('config_catalogo')
+          .upsert({ id: 'global', tasa_cambio: tasaCambio, actualizado_en: ahora }, { onConflict: 'id' });
+
+        actualizarIndicadorNube('Sincronizado');
+        if (!silencioso) {
+          mostrarAviso(`Subidos ${filas.length} artículos a Supabase.`, 'exito');
+        }
+        return true;
+      } catch (err) {
+        actualizarIndicadorNube('Error de conexión');
+        if (!silencioso) {
+          mostrarAviso(`No se pudo subir a Supabase: ${err.message || err}`, 'alerta');
+        }
+        return false;
+      }
+    }
+
+    async function cargarDesdeSupabase(silencioso = false) {
+      if (!tieneConfigSupabase()) {
+        if (!silencioso) mostrarAviso('Configura primero la URL y anon key de Supabase.', 'alerta');
+        return false;
+      }
+      try {
+        if (!silencioso) mostrarAviso('Consultando catálogo en Supabase...', 'info');
+        const sb = await obtenerClienteSupabase();
+
+        const { data, error } = await sb
+          .from('catalogo_articulos')
+          .select('datos')
+          .order('actualizado_en', { ascending: true });
+
+        if (error) throw error;
+
+        if (!Array.isArray(data) || data.length === 0) {
+          actualizarIndicadorNube('Vacía en nube');
+          if (!silencioso) mostrarAviso('La tabla catalogo_articulos en Supabase está vacía.', 'alerta');
+          return false;
+        }
+
+        const itemsNube = data.map((r) => r.datos).filter(Boolean);
+        catalogo = fusionarVariantesEquivalentes(itemsNube);
+
+        const { data: cfgData } = await sb
+          .from('config_catalogo')
+          .select('tasa_cambio')
+          .eq('id', 'global')
+          .maybeSingle();
+
+        if (cfgData && typeof cfgData.tasa_cambio === 'number' && cfgData.tasa_cambio > 0) {
+          tasaCambio = cfgData.tasa_cambio;
+          elTasaInput.value = tasaCambio.toFixed(2);
+        }
+
+        guardarEstado();
+        renderizar();
+        actualizarIndicadorNube('En línea');
+        if (!silencioso) {
+          mostrarAviso(`Catálogo actualizado desde Supabase (${catalogo.length} artículos).`, 'exito');
+        }
+        return true;
+      } catch (err) {
+        actualizarIndicadorNube('Sin conexión');
+        if (!silencioso) {
+          mostrarAviso(`No se pudo leer desde Supabase: ${err.message || err}. Mostrando caché local.`, 'alerta');
+        }
+        return false;
+      }
+    }
+
     elBtnSyncRapido.addEventListener('click', () => {
-      sincronizarDesdeGoogleSheets(urlSheetsCSV);
+      if (tieneConfigSupabase()) {
+        cargarDesdeSupabase(false);
+      } else if (urlSheetsCSV) {
+        sincronizarDesdeGoogleSheets(urlSheetsCSV);
+      }
     });
 
     document.getElementById('btnCerrarAviso').addEventListener('click', ocultarAviso);
@@ -1573,13 +1790,54 @@
       if (e.target === elModalDetalle) cerrarDetalle();
     });
 
+    document.getElementById('btnConectarYSubirSupabase').addEventListener('click', async () => {
+      supabaseUrl = (elInputSupabaseUrl.value || '').trim();
+      supabaseAnonKey = (elInputSupabaseKey.value || '').trim();
+      modoSoloConsulta = Boolean(elChkSoloConsulta.checked);
+      guardarEstado();
+      renderizar();
+      const ok = await subirCatalogoASupabase(catalogo, false);
+      if (ok) elModalActualizar.classList.add('hidden');
+    });
+
+    document.getElementById('btnBajarSupabase').addEventListener('click', async () => {
+      supabaseUrl = (elInputSupabaseUrl.value || '').trim();
+      supabaseAnonKey = (elInputSupabaseKey.value || '').trim();
+      modoSoloConsulta = Boolean(elChkSoloConsulta.checked);
+      guardarEstado();
+      const ok = await cargarDesdeSupabase(false);
+      if (ok) elModalActualizar.classList.add('hidden');
+    });
+
+    elChkSoloConsulta.addEventListener('change', (e) => {
+      modoSoloConsulta = Boolean(e.target.checked);
+      guardarEstado();
+      renderizar();
+    });
+
+    // Hook manual price save & stock imports to push to Supabase when configured
+    const _origGuardarPrecio = window.guardarPrecioSugeridoManual;
+    window.guardarPrecioSugeridoManual = function (id, valorInput) {
+      if (modoSoloConsulta) {
+        mostrarAviso('Modo vendedor activo: no se permiten ediciones de precio.', 'alerta');
+        return;
+      }
+      _origGuardarPrecio(id, valorInput);
+      if (tieneConfigSupabase()) {
+        subirCatalogoASupabase(catalogo, true);
+      }
+    };
+
     window.addEventListener('DOMContentLoaded', () => {
       cargarEstadoInicial();
       renderizar();
-      if (urlSheetsCSV) {
-        sincronizarDesdeGoogleSheets(urlSheetsCSV);
+      if (tieneConfigSupabase()) {
+        cargarDesdeSupabase(true);
       }
     });
   </script>
 </body>
 </html>
+
+
+         
