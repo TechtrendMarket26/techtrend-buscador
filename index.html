@@ -331,7 +331,7 @@
             Descargar catálogo (.xlsx)
           </button>
           <button id="btnRestaurarBase" type="button" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
-            Restaurar datos base (569 art.)
+            Restaurar datos base y limpiar repetidos
           </button>
         </div>
       </div>
@@ -404,64 +404,11 @@
     ];
 
     function generarCatalogoBase() {
-      const items = CATALOGO_SEMILLA.map((x) => ({
+      return CATALOGO_SEMILLA.map((x) => ({
         ...x,
         rm: { ...x.rm },
         solis: { ...x.solis }
       }));
-
-      const plantillas = [
-        { marca: 'SAMSUNG', cat: 'Celulares', modelo: 'Galaxy A26 5G', det: '256GB · 8GB RAM', rmP: 215, soP: 219, rmS: 7, soS: 11, ch: 'SIN CAMBIO' },
-        { marca: 'SAMSUNG', cat: 'Celulares', modelo: 'Galaxy A36 5G', det: '256GB · 8GB RAM', rmP: 278, soP: 274, rmS: 5, soS: 8, ch: 'BAJÓ' },
-        { marca: 'SAMSUNG', cat: 'Celulares', modelo: 'Galaxy A57 5G', det: '512GB · 12GB RAM', rmP: 620, soP: 635, rmS: 0, soS: 4, ch: 'SUBIÓ' },
-        { marca: 'XIAOMI', cat: 'Celulares', modelo: 'Poco X7 Pro 5G', det: '256GB · 8GB RAM', rmP: 289, soP: 295, rmS: 9, soS: 6, ch: 'SIN CAMBIO' },
-        { marca: 'XIAOMI', cat: 'Celulares', modelo: 'Redmi 14C', det: '128GB · 4GB RAM', rmP: 96, soP: 98, rmS: 14, soS: 11, ch: 'BAJÓ' },
-        { marca: 'HONOR', cat: 'Celulares', modelo: 'Honor X8c', det: '256GB · 8GB RAM', rmP: 179, soP: 182, rmS: 6, soS: 5, ch: 'SUBIÓ' },
-        { marca: 'APPLE', cat: 'Celulares', modelo: 'iPhone 15', det: '128GB', rmP: 545, soP: 552, rmS: 4, soS: 7, ch: 'SIN CAMBIO' },
-        { marca: 'TECHTREND', cat: 'Accesorios', modelo: 'Cargador Carga Rápida 25W USB-C', det: 'Blanco / Negro', rmP: 7.5, soP: 8.0, rmS: 25, soS: 11, ch: 'SIN CAMBIO' }
-      ];
-
-      let contador = items.length + 1;
-      while (items.length < 569) {
-        const base = plantillas[(contador - 1) % plantillas.length];
-        const varianteIdx = Math.floor((contador - 1) / plantillas.length) + 1;
-        const variacionPrecio = ((contador % 7) - 3) * 2;
-        const precioRM = base.rmP !== null ? Math.max(3, Number((base.rmP + variacionPrecio).toFixed(2))) : null;
-        const precioSolis = base.soP !== null ? Math.max(3, Number((base.soP + variacionPrecio).toFixed(2))) : null;
-        const stockRM = contador % 5 === 0 ? 0 : base.rmS;
-        const stockSolis = contador % 6 === 0 ? 0 : base.soS;
-
-        items.push({
-          id: `tt-${String(contador).padStart(3, '0')}`,
-          marca: base.marca,
-          categoria: base.cat,
-          modelo: `${base.modelo} #${varianteIdx}`,
-          detalle: base.det,
-          condicion: 'Nuevo',
-          precioSugeridoManual: null,
-          rm: {
-            stock: stockRM,
-            precio: precioRM,
-            precioAnt: precioRM !== null ? Number((precioRM - variacionPrecio).toFixed(2)) : null,
-            colores: stockRM > 0 ? 'Negro, Plata' : '-',
-            disp: stockRM > 0 ? `${stockRM} u. en RM` : (precioRM !== null ? 'Sin stock RM' : 'No listado en RM'),
-            cambio: precioRM !== null ? (variacionPrecio > 0 ? 'SUBIÓ' : (variacionPrecio < 0 ? 'BAJÓ' : 'SIN CAMBIO')) : '',
-            varPrecio: precioRM !== null ? variacionPrecio : 0
-          },
-          solis: {
-            stock: stockSolis,
-            precio: precioSolis,
-            precioAnt: precioSolis !== null ? Number((precioSolis - variacionPrecio).toFixed(2)) : null,
-            colores: stockSolis > 0 ? 'Black, Blue' : '-',
-            disp: stockSolis > 0 ? `Listo para llevar · ${stockSolis} u.` : (precioSolis !== null ? 'En camino' : 'No listado en Solís'),
-            cambio: precioSolis !== null ? (variacionPrecio > 0 ? 'SUBIÓ' : (variacionPrecio < 0 ? 'BAJÓ' : base.ch)) : '',
-            varPrecio: precioSolis !== null ? variacionPrecio : 0
-          }
-        });
-        contador++;
-      }
-
-      return items;
     }
 
     let catalogo = [];
@@ -689,8 +636,19 @@
         if (itemsGuardados) {
           const parsed = JSON.parse(itemsGuardados);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            catalogo = fusionarVariantesEquivalentes(parsed);
-            return;
+            const limpios = parsed
+              .filter((x) => !/\s+#\d+$/.test(String(x?.modelo || '')))
+              .map((x) => ({
+                ...x,
+                precioSugeridoManual:
+                  typeof x.precioSugeridoManual === 'number' && x.precioSugeridoManual > 0 && x.precioSugeridoManual < 50000
+                    ? x.precioSugeridoManual
+                    : null
+              }));
+            if (limpios.length > 0) {
+              catalogo = fusionarVariantesEquivalentes(limpios);
+              return;
+            }
           }
         }
       } catch (err) {
@@ -1458,15 +1416,7 @@
             const stockSolis = Math.max(0, Math.round(parsearNumeroLimpio(obtenerCampoFila(row, ['stock_solis', 'stock solís', 'stock solis'])) ?? 0));
             const coloresSolis = String(obtenerCampoFila(row, ['colores_solis', 'colores solís', 'colores solis']) || (stockSolis > 0 ? 'Disponible' : '-')).trim() || '-';
 
-            const sugeridoUSDRaw = parsearNumeroLimpio(obtenerCampoFila(row, ['sugerido (us$)', 'sugerido us$', 'precio_sugerido', 'sugerido']));
-            const sugeridoCSRaw = parsearNumeroLimpio(obtenerCampoFila(row, ['sugerido (c$)', 'sugerido c$', 'sugerido_c']));
-
             let sugeridoHojaUSD = null;
-            if (sugeridoUSDRaw !== null && sugeridoUSDRaw > 0) {
-              sugeridoHojaUSD = Number(sugeridoUSDRaw.toFixed(2));
-            } else if (sugeridoCSRaw !== null && sugeridoCSRaw > 0 && tasaCambio > 0) {
-              sugeridoHojaUSD = Number((sugeridoCSRaw / tasaCambio).toFixed(2));
-            }
 
             const prevPrecioRM = previo?.rm?.precio ?? null;
             const prevPrecioSolis = previo?.solis?.precio ?? null;
@@ -1827,7 +1777,6 @@
       sincronizarDesdeGoogleSheets(elInputUrlSheets.value);
     });
 
-
     function tieneConfigSupabase(url = supabaseUrl, key = supabaseAnonKey) {
       return Boolean((url || '').trim() && (key || '').trim());
     }
@@ -1985,13 +1934,22 @@
 
     document.getElementById('btnExportarExcel').addEventListener('click', exportarCatalogoExcel);
 
-    document.getElementById('btnRestaurarBase').addEventListener('click', () => {
+    document.getElementById('btnRestaurarBase').addEventListener('click', async () => {
       localStorage.removeItem(STORAGE_KEY_ITEMS);
       catalogo = fusionarVariantesEquivalentes(generarCatalogoBase());
       guardarEstado();
       renderizar();
       elModalActualizar.classList.add('hidden');
-      mostrarAviso('Se restauraron los artículos base de RM y Solís.', 'info');
+      if (tieneConfigSupabase() && !modoSoloConsulta) {
+        try {
+          const sb = await obtenerClienteSupabase();
+          await sb.from('catalogo_articulos').delete().neq('clave_fusion', '');
+          await subirCatalogoASupabase(catalogo, true);
+        } catch (err) {
+          console.warn('No se pudo limpiar nube:', err);
+        }
+      }
+      mostrarAviso('Se restauraron los artículos base y se limpiaron los repetidos.', 'info');
     });
 
     elModalActualizar.addEventListener('click', (e) => {
@@ -2026,7 +1984,6 @@
       renderizar();
     });
 
-    // Hook manual price save & stock imports to push to Supabase when configured
     const _origGuardarPrecio = window.guardarPrecioSugeridoManual;
     window.guardarPrecioSugeridoManual = function (id, valorInput) {
       if (modoSoloConsulta) {
