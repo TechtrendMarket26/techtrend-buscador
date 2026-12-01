@@ -1078,10 +1078,48 @@
 
     function parsearNumeroLimpio(val) {
       if (typeof val === 'number') return isFinite(val) ? val : null;
-      if (!val) return null;
-      const limpio = String(val).replace(/[^0-9.-]/g, '');
-      const num = parseFloat(limpio);
+      if (val === null || val === undefined || val === '') return null;
+      const texto = String(val).trim().replace(/\s+/g, '');
+      if (!texto) return null;
+
+      let normalizado = texto.replace(/[^0-9,.-]/g, '');
+      if (normalizado.includes(',') && normalizado.includes('.')) {
+        normalizado = normalizado.replace(/\./g, '').replace(',', '.');
+      } else if (normalizado.includes(',')) {
+        normalizado = normalizado.replace(',', '.');
+      }
+
+      const num = parseFloat(normalizado);
       return isFinite(num) ? num : null;
+    }
+
+    function obtenerCampoFila(row, clavesPosibles) {
+      const mapaClaves = {};
+      Object.keys(row || {}).forEach((k) => {
+        const limpia = String(k)
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/\(.*?\)/g, '')
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_|_$/g, '');
+        mapaClaves[limpia] = row[k];
+      });
+
+      for (const clave of clavesPosibles) {
+        const kLimpias = String(clave)
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/\(.*?\)/g, '')
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_|_$/g, '');
+
+        if (kLimpias in mapaClaves && mapaClaves[kLimpias] !== '') {
+          return mapaClaves[kLimpias];
+        }
+      }
+      return '';
     }
 
     function extraerStockSolisTexto(disp, colores) {
@@ -1123,27 +1161,27 @@
 
         const filasConvertidas = filas
           .map((row, idx) => {
-            const modelo = String(row.modelo || row.Modelo || row.producto || '').trim();
+            const modelo = String(obtenerCampoFila(row, ['modelo', 'producto'])).trim();
             if (!modelo) return null;
 
-            const marca = String(row.marca || row.Marca || 'GENERAL').trim().toUpperCase();
-            const categoria = String(row.categoria || row.categoría || row.Categoria || 'General').trim();
-            const detalle = String(row.detalle || row.Detalle || row.capacidad || '-').trim() || '-';
-            const condicion = String(row.condicion || row.condición || row.Condicion || 'Nuevo').trim() || 'Nuevo';
+            const marca = String(obtenerCampoFila(row, ['marca']) || 'GENERAL').trim().toUpperCase();
+            const categoria = String(obtenerCampoFila(row, ['categoria', 'categoría']) || 'General').trim();
+            const detalle = String(obtenerCampoFila(row, ['detalle', 'capacidad']) || '-').trim() || '-';
+            const condicion = String(obtenerCampoFila(row, ['condicion', 'condición']) || 'Nuevo').trim() || 'Nuevo';
 
             const candidato = { modelo, detalle, condicion };
             const clave = construirClaveFusion(candidato);
             const previo = mapaAnterior.get(clave);
 
-            const precioRM = parsearNumeroLimpio(row.precio_rm ?? row.Precio_RM);
-            const stockRM = Math.max(0, Math.round(parsearNumeroLimpio(row.stock_rm ?? row.Stock_RM) ?? 0));
-            const coloresRM = String(row.colores_rm ?? row.Colores_RM ?? (stockRM > 0 ? 'Disponible' : '-')).trim() || '-';
+            const precioRM = parsearNumeroLimpio(obtenerCampoFila(row, ['precio_rm', 'precio rm (us$)', 'precio rm']));
+            const stockRM = Math.max(0, Math.round(parsearNumeroLimpio(obtenerCampoFila(row, ['stock_rm', 'stock rm'])) ?? 0));
+            const coloresRM = String(obtenerCampoFila(row, ['colores_rm', 'colores rm']) || (stockRM > 0 ? 'Disponible' : '-')).trim() || '-';
 
-            const precioSolis = parsearNumeroLimpio(row.precio_solis ?? row.Precio_Solis);
-            const stockSolis = Math.max(0, Math.round(parsearNumeroLimpio(row.stock_solis ?? row.Stock_Solis) ?? 0));
-            const coloresSolis = String(row.colores_solis ?? row.Colores_Solis ?? (stockSolis > 0 ? 'Disponible' : '-')).trim() || '-';
+            const precioSolis = parsearNumeroLimpio(obtenerCampoFila(row, ['precio_solis', 'precio solís (us$)', 'precio solis (us$)', 'precio solís', 'precio solis']));
+            const stockSolis = Math.max(0, Math.round(parsearNumeroLimpio(obtenerCampoFila(row, ['stock_solis', 'stock solís', 'stock solis'])) ?? 0));
+            const coloresSolis = String(obtenerCampoFila(row, ['colores_solis', 'colores solís', 'colores solis']) || (stockSolis > 0 ? 'Disponible' : '-')).trim() || '-';
 
-            const sugeridoManual = parsearNumeroLimpio(row.precio_sugerido ?? row.Precio_Sugerido);
+            const sugeridoManual = parsearNumeroLimpio(obtenerCampoFila(row, ['sugerido (us$)', 'sugerido us$', 'precio_sugerido', 'sugerido']));
 
             const prevPrecioRM = previo?.rm?.precio ?? null;
             const prevPrecioSolis = previo?.solis?.precio ?? null;
@@ -1151,13 +1189,15 @@
             const estSolis = calcularEstadoCambio(prevPrecioSolis, precioSolis);
 
             return {
-              id: previo?.id || String(row.id || `tt-gs-${idx + 1}`),
+              id: previo?.id || String(obtenerCampoFila(row, ['id']) || `tt-gs-${idx + 1}`),
               marca,
               categoria,
               modelo,
               detalle,
               condicion,
-              precioSugeridoManual: sugeridoManual && sugeridoManual > 0 ? Number(sugeridoManual.toFixed(2)) : (previo?.precioSugeridoManual ?? null),
+              precioSugeridoManual: sugeridoManual && sugeridoManual > 0
+                ? Number(sugeridoManual.toFixed(2))
+                : (previo?.precioSugeridoManual ?? null),
               rm: {
                 stock: stockRM,
                 precio: precioRM && precioRM > 0 ? precioRM : null,
@@ -1183,7 +1223,7 @@
         const nuevoCatalogo = fusionarVariantesEquivalentes(filasConvertidas);
 
         if (nuevoCatalogo.length === 0) {
-          throw new Error('No se encontraron modelos válidos en la columna "modelo".');
+          throw new Error('No se encontraron modelos válidos en la columna "Modelo".');
         }
 
         urlSheetsCSV = limpia;
