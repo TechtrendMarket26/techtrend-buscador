@@ -103,7 +103,7 @@
             id="buscadorInput"
             type="search"
             autocomplete="off"
-            placeholder="Buscar modelo, marca o GB, ej. a11 wi o 17 Pro Max 256..."
+            placeholder="Buscar por marca, modelo o categoría (ej. apple, samsung, a11, celulares)..."
             class="w-full pl-11 pr-20 py-3 rounded-2xl bg-white text-slate-900 placeholder-slate-400 text-sm sm:text-base font-medium shadow-sm focus:outline-none focus:ring-4 focus:ring-teal-500/40"
           />
           <button
@@ -162,6 +162,14 @@
         >
           <span>Subir cambios a nube</span>
         </button>
+
+        <label class="sr-only" for="categoriaSelect">Filtrar por categoría</label>
+        <select
+          id="categoriaSelect"
+          class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brandTeal"
+        >
+          <option value="todas">Categoría: Todas</option>
+        </select>
 
         <label class="sr-only" for="ordenSelect">Ordenar por</label>
         <select
@@ -350,8 +358,8 @@
     const STORAGE_KEY_SB_KEY = 'techtrend_supabase_anon_key_v1';
     const STORAGE_KEY_SOLO_CONSULTA = 'techtrend_modo_solo_consulta_v1';
 
-    const DEFAULT_SUPABASE_URL = '';
-    const DEFAULT_SUPABASE_ANON_KEY = '';
+    const DEFAULT_SUPABASE_URL = 'https://dcqbnqkuxbmmqgmlyapl.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_ApQc_qB_VxtrN_9LgGoIHg_cP5Gy83x';
     const MARGEN_SUGERIDO_PCT = 0.15;
 
     const DEFAULT_SHEETS_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSaRZO-02HwGtqFcobcZR3rD4DvMVCKzwxwksrfvbFW4SyhrcYM1dYrSPqhXhwK15GGCxQqsO-869dd/pub?output=csv';
@@ -364,6 +372,7 @@
 
     let catalogo = [];
     let filtroActivo = 'todos';
+    let categoriaActiva = 'todas';
     let textoBusqueda = '';
     let ordenActual = 'relevancia';
     let vistaActual = 'tarjetas';
@@ -378,6 +387,7 @@
     const elBuscador = document.getElementById('buscadorInput');
     const elBtnLimpiar = document.getElementById('btnLimpiarBusqueda');
     const elTasaInput = document.getElementById('tasaInput');
+    const elCategoriaSelect = document.getElementById('categoriaSelect');
     const elOrdenSelect = document.getElementById('ordenSelect');
     const elGrid = document.getElementById('gridArticulos');
     const elTablaWrapper = document.getElementById('tablaArticulosWrapper');
@@ -569,11 +579,11 @@
         elInputUrlSheets.value = urlSheetsCSV;
 
         const sbUrlGuardada = localStorage.getItem(STORAGE_KEY_SB_URL);
-        supabaseUrl = (sbUrlGuardada !== null ? sbUrlGuardada : DEFAULT_SUPABASE_URL).trim();
+        supabaseUrl = (sbUrlGuardada && sbUrlGuardada.trim()) ? sbUrlGuardada.trim() : DEFAULT_SUPABASE_URL;
         elInputSupabaseUrl.value = supabaseUrl;
 
         const sbKeyGuardada = localStorage.getItem(STORAGE_KEY_SB_KEY);
-        supabaseAnonKey = (sbKeyGuardada !== null ? sbKeyGuardada : DEFAULT_SUPABASE_ANON_KEY).trim();
+        supabaseAnonKey = (sbKeyGuardada && sbKeyGuardada.trim()) ? sbKeyGuardada.trim() : DEFAULT_SUPABASE_ANON_KEY;
         elInputSupabaseKey.value = supabaseAnonKey;
 
         const consultaGuardada = localStorage.getItem(STORAGE_KEY_SOLO_CONSULTA);
@@ -732,6 +742,11 @@
         if (filtroActivo === 'bajo' && !info.bajo) return false;
         if (filtroActivo === 'nuevo' && !info.nuevo) return false;
 
+        if (categoriaActiva && categoriaActiva !== 'todas') {
+          const catItem = normalizarTextoBusqueda(item.categoria || 'General');
+          if (catItem !== normalizarTextoBusqueda(categoriaActiva)) return false;
+        }
+
         if (tokens.length > 0) {
           const textoIndexado = normalizarTextoBusqueda([
             item.marca,
@@ -839,7 +854,7 @@
 
     function renderTabla(filtrados) {
       if (!elTbodyArticulos) return;
-      const limiteVista = (!textoBusqueda.trim() && filtroActivo === 'todos' && filtrados.length > 250) ? 250 : filtrados.length;
+      const limiteVista = filtrados.length;
       const visibles = filtrados.slice(0, limiteVista);
 
       const filasHTML = visibles.map((item, idx) => {
@@ -938,7 +953,30 @@
       elBtnVistaLista.classList.toggle('hover:bg-slate-100', !esLista);
     }
 
+    function actualizarOpcionesCategoria() {
+      if (!elCategoriaSelect) return;
+      const setCats = new Set(['General']);
+      catalogo.forEach((item) => {
+        const c = String(item.categoria || '').trim();
+        if (c) setCats.add(c);
+      });
+      const categoriasOrdenadas = Array.from(setCats).sort((a, b) => a.localeCompare(b, 'es'));
+      const valorActual = categoriaActiva || 'todas';
+      elCategoriaSelect.innerHTML =
+        `<option value="todas">Categoría: Todas</option>` +
+        categoriasOrdenadas
+          .map((c) => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`)
+          .join('');
+      if (Array.from(elCategoriaSelect.options).some((opt) => opt.value === valorActual)) {
+        elCategoriaSelect.value = valorActual;
+      } else {
+        categoriaActiva = 'todas';
+        elCategoriaSelect.value = 'todas';
+      }
+    }
+
     function renderizar() {
+      actualizarOpcionesCategoria();
       const filtrados = obtenerArticulosFiltrados();
       const totalConStock = filtrados.filter((x) => analizarArticulo(x).conStock).length;
       const totalCatalogoConStock = catalogo.filter((x) => analizarArticulo(x).conStock).length;
@@ -956,7 +994,7 @@
 
       elEstadoVacio.classList.add('hidden');
 
-      const limiteVista = (!textoBusqueda.trim() && filtroActivo === 'todos' && filtrados.length > 120) ? 120 : filtrados.length;
+      const limiteVista = filtrados.length;
       const visibles = filtrados.slice(0, limiteVista);
 
       const tarjetasHTML = visibles.map((item) => {
@@ -1673,9 +1711,18 @@
       textoBusqueda = '';
       elBuscador.value = '';
       filtroActivo = 'todos';
+      categoriaActiva = 'todas';
+      if (elCategoriaSelect) elCategoriaSelect.value = 'todas';
       actualizarEstiloChips();
       renderizar();
     });
+
+    if (elCategoriaSelect) {
+      elCategoriaSelect.addEventListener('change', (e) => {
+        categoriaActiva = e.target.value || 'todas';
+        renderizar();
+      });
+    }
 
     elTasaInput.addEventListener('change', (e) => {
       const val = parseFloat(e.target.value);
@@ -1964,7 +2011,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       cargarEstadoInicial();
       renderizar();
-      if (tieneConfigSupabase() && catalogo.length === 0) {
+      if (tieneConfigSupabase()) {
         cargarDesdeSupabase(true);
       }
     });
