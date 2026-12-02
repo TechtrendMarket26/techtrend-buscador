@@ -116,16 +116,26 @@
         </div>
       </div>
 
-      <div id="chipsContainer" class="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        <button data-filtro="todos" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-brandTeal text-white shadow-sm">Todos</button>
-        <button data-filtro="con_stock" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Con stock</button>
-        <button data-filtro="ambos" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Ambos</button>
-        <button data-filtro="solo_rm" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Solo RM</button>
-        <button data-filtro="solo_solis" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Solo Solís</button>
-        <button data-filtro="subio" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Subió</button>
-        <button data-filtro="bajo" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Bajó</button>
-        <button data-filtro="nuevo" class="chip-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Nuevo</button>
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div id="condicionTabs" class="inline-flex rounded-xl bg-slate-800 p-0.5 border border-slate-700 shrink-0">
+          <button type="button" data-condicion="todas" class="cond-tab px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900">Todos</button>
+          <button type="button" data-condicion="nuevos" class="cond-tab px-3 py-1 rounded-lg text-xs font-bold transition text-slate-200 hover:text-white">Nuevos</button>
+          <button type="button" data-condicion="usados" class="cond-tab px-3 py-1 rounded-lg text-xs font-bold transition text-slate-200 hover:text-white">Seminuevos / Usados</button>
+        </div>
+
+        <div id="chipsContainer" class="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button data-filtro="todos" class="chip-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition bg-brandTeal text-white shadow-sm">Todos</button>
+          <button data-filtro="con_stock" class="chip-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Con stock</button>
+          <button data-filtro="ambos" class="chip-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Ambos</button>
+          <button data-filtro="solo_rm" class="chip-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Solo RM</button>
+          <button data-filtro="solo_solis" class="chip-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Solo Solís</button>
+          <button data-filtro="subio" class="chip-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Subió</button>
+          <button data-filtro="bajo" class="chip-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Bajó</button>
+          <button data-filtro="nuevo" class="chip-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition bg-slate-800 text-slate-200 hover:bg-slate-700">Cambio nuevo</button>
+        </div>
       </div>
+
+      <div id="marcasRapidasBar" class="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs"></div>
     </div>
   </header>
 
@@ -339,7 +349,7 @@
             Descargar catálogo (.xlsx)
           </button>
           <button id="btnRestaurarBase" type="button" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
-            Vaciar catálogo y limpiar repetidos
+            Restaurar datos base (569 art.)
           </button>
         </div>
       </div>
@@ -372,6 +382,8 @@
 
     let catalogo = [];
     let filtroActivo = 'todos';
+    let condicionActiva = 'todas';
+    let marcaActiva = 'todas';
     let categoriaActiva = 'todas';
     let textoBusqueda = '';
     let ordenActual = 'relevancia';
@@ -388,6 +400,7 @@
     const elBtnLimpiar = document.getElementById('btnLimpiarBusqueda');
     const elTasaInput = document.getElementById('tasaInput');
     const elCategoriaSelect = document.getElementById('categoriaSelect');
+    const elMarcasRapidasBar = document.getElementById('marcasRapidasBar');
     const elOrdenSelect = document.getElementById('ordenSelect');
     const elGrid = document.getElementById('gridArticulos');
     const elTablaWrapper = document.getElementById('tablaArticulosWrapper');
@@ -579,11 +592,11 @@
         elInputUrlSheets.value = urlSheetsCSV;
 
         const sbUrlGuardada = localStorage.getItem(STORAGE_KEY_SB_URL);
-        supabaseUrl = (sbUrlGuardada && sbUrlGuardada.trim()) ? sbUrlGuardada.trim() : DEFAULT_SUPABASE_URL;
+        supabaseUrl = (sbUrlGuardada !== null ? sbUrlGuardada : DEFAULT_SUPABASE_URL).trim();
         elInputSupabaseUrl.value = supabaseUrl;
 
         const sbKeyGuardada = localStorage.getItem(STORAGE_KEY_SB_KEY);
-        supabaseAnonKey = (sbKeyGuardada && sbKeyGuardada.trim()) ? sbKeyGuardada.trim() : DEFAULT_SUPABASE_ANON_KEY;
+        supabaseAnonKey = (sbKeyGuardada !== null ? sbKeyGuardada : DEFAULT_SUPABASE_ANON_KEY).trim();
         elInputSupabaseKey.value = supabaseAnonKey;
 
         const consultaGuardada = localStorage.getItem(STORAGE_KEY_SOLO_CONSULTA);
@@ -742,24 +755,44 @@
         if (filtroActivo === 'bajo' && !info.bajo) return false;
         if (filtroActivo === 'nuevo' && !info.nuevo) return false;
 
+        const condNorm = normalizarTextoBusqueda(item.condicion || 'Nuevo');
+        if (condicionActiva === 'nuevos' && condNorm.includes('usad') || condicionActiva === 'nuevos' && condNorm.includes('seminuev')) {
+          return false;
+        }
+        if (condicionActiva === 'usados' && !(condNorm.includes('usad') || condNorm.includes('seminuev'))) {
+          return false;
+        }
+
+        if (marcaActiva && marcaActiva !== 'todas') {
+          const marcaItem = normalizarTextoBusqueda(item.marca || 'GENERAL');
+          if (marcaItem !== normalizarTextoBusqueda(marcaActiva)) return false;
+        }
+
         if (categoriaActiva && categoriaActiva !== 'todas') {
           const catItem = normalizarTextoBusqueda(item.categoria || 'General');
           if (catItem !== normalizarTextoBusqueda(categoriaActiva)) return false;
         }
 
-        if (tokens.length > 0) {
+        const tokensBusqueda = tokens.filter((t, idx) => {
+          if (/^\d+$/.test(t) && tokens.length > 1 && idx === 0) return false;
+          return true;
+        });
+
+        if (tokensBusqueda.length > 0) {
           const textoIndexado = normalizarTextoBusqueda([
-            item.marca,
-            item.categoria,
-            item.modelo,
-            item.detalle,
-            item.condicion,
+            item.id || '',
+            item.marca || '',
+            item.categoria || '',
+            item.modelo || '',
+            item.detalle || '',
+            item.condicion || '',
             item.rm?.colores || '',
+            item.rm?.disp || '',
             item.solis?.colores || '',
             item.solis?.disp || ''
           ].join(' '));
 
-          const coincideTodo = tokens.every((t) => textoIndexado.includes(t));
+          const coincideTodo = tokensBusqueda.every((t) => textoIndexado.includes(t));
           if (!coincideTodo) return false;
         }
 
@@ -975,7 +1008,47 @@
       }
     }
 
+    window.seleccionarMarcaRapida = function (marcaVal) {
+      marcaActiva = marcaVal || 'todas';
+      renderizar();
+    };
+
+    function actualizarMarcasRapidas() {
+      if (!elMarcasRapidasBar) return;
+      const conteo = new Map();
+      catalogo.forEach((item) => {
+        const m = String(item.marca || 'GENERAL').trim().toUpperCase() || 'GENERAL';
+        conteo.set(m, (conteo.get(m) || 0) + 1);
+      });
+      const marcasOrdenadas = Array.from(conteo.entries())
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))
+        .slice(0, 10);
+
+      const todasActiva = marcaActiva === 'todas';
+      let html = `<button type="button" onclick="seleccionarMarcaRapida('todas')" class="shrink-0 px-2.5 py-1 rounded-lg font-bold transition ${todasActiva ? 'bg-teal-400 text-slate-950' : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'}">Marcas (${catalogo.length})</button>`;
+
+      html += marcasOrdenadas.map(([marcaNombre, cant]) => {
+        const activa = normalizarTextoBusqueda(marcaActiva) === normalizarTextoBusqueda(marcaNombre);
+        const safeVal = escapeHTML(marcaNombre).replace(/'/g, "\\'");
+        return `<button type="button" onclick="seleccionarMarcaRapida('${safeVal}')" class="shrink-0 px-2.5 py-1 rounded-lg font-semibold transition ${activa ? 'bg-teal-400 text-slate-950 font-bold' : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'}">${escapeHTML(marcaNombre)} <span class="opacity-75">${cant}</span></button>`;
+      }).join('');
+
+      elMarcasRapidasBar.innerHTML = html;
+    }
+
+    function actualizarEstiloCondicion() {
+      document.querySelectorAll('.cond-tab').forEach((btn) => {
+        const activa = btn.dataset.condicion === condicionActiva;
+        btn.classList.toggle('bg-white', activa);
+        btn.classList.toggle('text-slate-900', activa);
+        btn.classList.toggle('text-slate-200', !activa);
+        btn.classList.toggle('hover:text-white', !activa);
+      });
+    }
+
     function renderizar() {
+      actualizarEstiloCondicion();
+      actualizarMarcasRapidas();
       actualizarOpcionesCategoria();
       const filtrados = obtenerArticulosFiltrados();
       const totalConStock = filtrados.filter((x) => analizarArticulo(x).conStock).length;
@@ -1707,10 +1780,19 @@
       renderizar();
     });
 
+    document.querySelectorAll('.cond-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        condicionActiva = btn.dataset.condicion || 'todas';
+        renderizar();
+      });
+    });
+
     document.getElementById('btnResetFiltros').addEventListener('click', () => {
       textoBusqueda = '';
       elBuscador.value = '';
       filtroActivo = 'todos';
+      condicionActiva = 'todas';
+      marcaActiva = 'todas';
       categoriaActiva = 'todas';
       if (elCategoriaSelect) elCategoriaSelect.value = 'todas';
       actualizarEstiloChips();
