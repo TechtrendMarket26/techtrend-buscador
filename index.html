@@ -450,6 +450,74 @@
         .trim();
     }
 
+    function detectarCategoriaPorTexto(marca, modelo, detalle, categoriaOrigen = '') {
+      const catRaw = String(categoriaOrigen || '').trim();
+      const catNorm = normalizarTextoBusqueda(catRaw);
+
+      if (catNorm && catNorm !== 'general' && catNorm !== 'todo' && catNorm !== 'todos') {
+        if (catNorm.includes('linea blanca') || catNorm.includes('refriger') || catNorm.includes('lavador') || catNorm.includes('cocina') || catNorm.includes('microondas') || catNorm.includes('aire')) {
+          return 'Línea blanca';
+        }
+        if (catNorm.includes('cargador') || catNorm.includes('cable') || catNorm.includes('powerbank') || catNorm.includes('bateria')) {
+          return 'Cargadores y Cables';
+        }
+        if (catNorm.includes('audifon') || catNorm.includes('airbuds') || catNorm.includes('buds') || catNorm.includes('earbuds') || catNorm.includes('parlante') || catNorm.includes('bocina') || catNorm.includes('audio')) {
+          return 'Audífonos y Audio';
+        }
+        if (catNorm.includes('reloj') || catNorm.includes('watch') || catNorm.includes('band')) {
+          return 'Relojes inteligentes';
+        }
+        if (catNorm.includes('tablet') || catNorm.includes('ipad')) {
+          return 'Tablets';
+        }
+        if (catNorm.includes('computador') || catNorm.includes('laptop') || catNorm.includes('notebook') || catNorm.includes('macbook') || catNorm.includes('pc')) {
+          return 'Computadoras';
+        }
+        if (catNorm.includes('televisor') || catNorm.includes('tv ') || catNorm === 'tv' || catNorm.includes('smart tv')) {
+          return 'Televisores';
+        }
+        if (catNorm.includes('celular') || catNorm.includes('smartphone') || catNorm.includes('telefono') || catNorm.includes('iphone')) {
+          return 'Celulares';
+        }
+        if (catNorm.includes('accesor')) {
+          return 'Accesorios';
+        }
+        return catRaw;
+      }
+
+      const txt = normalizarTextoBusqueda(`${marca || ''} ${modelo || ''} ${detalle || ''}`);
+
+      if (/\b(nevera|refrigerador|refrigeradora|lavadora|secadora|cocina|estufa|microondas|horno|freezer|congelador|aire acondicionado|minisplit|linea blanca)\b/.test(txt)) {
+        return 'Línea blanca';
+      }
+      if (/\b(cargador|charger|cable|usb-c|usb c|lightning|type-c|tipo c|adaptador de corriente|powerbank|power bank|bateria portatil|cubo)\b/.test(txt)) {
+        return 'Cargadores y Cables';
+      }
+      if (/\b(audifono|audifonos|airbuds|airpods|earbuds|buds|headset|diadema|parlante|bocina|altavoz|soundbar|microfono)\b/.test(txt)) {
+        return 'Audífonos y Audio';
+      }
+      if (/\b(smartwatch|smart watch|reloj|watch|band|fitbit|amazfit|kieslect)\b/.test(txt)) {
+        return 'Relojes inteligentes';
+      }
+      if (/\b(ipad|galaxy tab|tab a|tab s|tablet|pad )\b/.test(txt)) {
+        return 'Tablets';
+      }
+      if (/\b(macbook|laptop|notebook|thinkpad|inspiron|pavilion|chromebook|monitor|teclado|mouse)\b/.test(txt)) {
+        return 'Computadoras';
+      }
+      if (/\b(smart tv|televisor|pulgadas|oled|qled|uhd|4k tv|roku tv)\b/.test(txt)) {
+        return 'Televisores';
+      }
+      if (/\b(funda|case|forro|protector|mica|vidrio templado|soporte|holder|tripode|anillo|llavero|airtag|estuche)\b/.test(txt)) {
+        return 'Accesorios';
+      }
+      if (/\b(iphone|galaxy a|galaxy s|galaxy m|galaxy z|redmi|poco|realme|infinix|tecno|honor x|honor magic|moto g|motorola|celular|smartphone)\b/.test(txt)) {
+        return 'Celulares';
+      }
+
+      return catRaw || 'General';
+    }
+
     function construirClaveFusion(item) {
       const modeloNorm = normalizarTextoBusqueda(item.modelo)
         .replace(/\bsamsung\b/g, ' ')
@@ -475,7 +543,9 @@
         .trim();
 
       const condNorm = normalizarTextoBusqueda(item.condicion || 'Nuevo') || 'nuevo';
-      return `${modeloNorm}|${detLimpio}|${condNorm}`;
+      const catDetectada = detectarCategoriaPorTexto(item.marca, item.modelo, item.detalle, item.categoria);
+      const catNorm = normalizarTextoBusqueda(catDetectada) || 'general';
+      return `${modeloNorm}|${detLimpio}|${condNorm}|${catNorm}`;
     }
 
     function fusionarProveedor(actual, entrante) {
@@ -525,7 +595,9 @@
     function fusionarVariantesEquivalentes(lista) {
       const mapa = new Map();
 
-      lista.forEach((item) => {
+      lista.forEach((rawItem) => {
+        const categoriaLimpia = detectarCategoriaPorTexto(rawItem.marca, rawItem.modelo, rawItem.detalle, rawItem.categoria);
+        const item = { ...rawItem, categoria: categoriaLimpia };
         const clave = construirClaveFusion(item);
         if (!mapa.has(clave)) {
           mapa.set(clave, {
@@ -1462,11 +1534,12 @@
             if (!modelo) return null;
 
             const marca = String(obtenerCampoFila(row, ['marca']) || 'GENERAL').trim().toUpperCase();
-            const categoria = String(obtenerCampoFila(row, ['categoria', 'categoría']) || 'General').trim();
+            const categoriaBruta = String(obtenerCampoFila(row, ['categoria', 'categoría']) || 'General').trim();
             const detalle = String(obtenerCampoFila(row, ['detalle', 'capacidad']) || '-').trim() || '-';
             const condicion = String(obtenerCampoFila(row, ['condicion', 'condición']) || 'Nuevo').trim() || 'Nuevo';
+            const categoria = detectarCategoriaPorTexto(marca, modelo, detalle, categoriaBruta);
 
-            const candidato = { modelo, detalle, condicion };
+            const candidato = { marca, modelo, detalle, condicion, categoria };
             const clave = construirClaveFusion(candidato);
             const previo = mapaAnterior.get(clave);
 
@@ -1572,11 +1645,13 @@
 
           const stockNum = stockRaw !== null ? Math.max(0, Math.round(stockRaw)) : 0;
           const precioNum = precioRaw !== null && precioRaw > 0 ? precioRaw : null;
-          const claveBuscada = construirClaveFusion({ modelo, detalle: cap, condicion: 'Nuevo' });
+          const categoriaRM = detectarCategoriaPorTexto(marcaActual, modelo, cap, '');
+          const claveBuscada = construirClaveFusion({ marca: marcaActual, modelo, detalle: cap, condicion: 'Nuevo', categoria: categoriaRM });
 
           let existente = catalogo.find((x) => construirClaveFusion(x) === claveBuscada);
 
           if (existente) {
+            existente.categoria = detectarCategoriaPorTexto(existente.marca || marcaActual, existente.modelo || modelo, existente.detalle || cap, existente.categoria || categoriaRM);
             const est = calcularEstadoCambio(existente.rm?.precioAnt, precioNum);
             existente.rm = {
               stock: stockNum,
@@ -1593,7 +1668,7 @@
             catalogo.push({
               id: `tt-rm-${Date.now()}-${i}`,
               marca: marcaActual,
-              categoria: 'Celulares',
+              categoria: categoriaRM,
               modelo,
               detalle: cap,
               condicion: 'Nuevo',
@@ -1671,11 +1746,13 @@
 
           const precioNum = precioRaw !== null && precioRaw > 0 ? precioRaw : null;
           const stockNum = extraerStockSolisTexto(disp, colores);
-          const claveBuscada = construirClaveFusion({ modelo: prod, detalle: det, condicion: cond });
+          const categoriaSolis = detectarCategoriaPorTexto(marca, prod, det, cat);
+          const claveBuscada = construirClaveFusion({ marca: marca.toUpperCase(), modelo: prod, detalle: det, condicion: cond, categoria: categoriaSolis });
 
           const existente = catalogo.find((x) => construirClaveFusion(x) === claveBuscada);
 
           if (existente) {
+            existente.categoria = detectarCategoriaPorTexto(existente.marca || marca, existente.modelo || prod, existente.detalle || det, categoriaSolis);
             const est = calcularEstadoCambio(existente.solis?.precioAnt, precioNum);
             existente.solis = {
               stock: stockNum,
@@ -1692,7 +1769,7 @@
             catalogo.push({
               id: `tt-so-${Date.now()}-${i}`,
               marca: marca.toUpperCase(),
-              categoria: cat,
+              categoria: categoriaSolis,
               modelo: prod,
               detalle: det,
               condicion: cond,
