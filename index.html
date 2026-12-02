@@ -331,7 +331,7 @@
             Descargar catálogo (.xlsx)
           </button>
           <button id="btnRestaurarBase" type="button" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
-            Restaurar datos base y limpiar repetidos
+            Vaciar catálogo y limpiar repetidos
           </button>
         </div>
       </div>
@@ -356,59 +356,10 @@
 
     const DEFAULT_SHEETS_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSaRZO-02HwGtqFcobcZR3rD4DvMVCKzwxwksrfvbFW4SyhrcYM1dYrSPqhXhwK15GGCxQqsO-869dd/pub?output=csv';
 
-    const CATALOGO_SEMILLA = [
-      {
-        id: 'tt-001',
-        marca: 'APPLE',
-        categoria: 'Celulares',
-        modelo: 'iPhone 17 Pro Max eSIM',
-        detalle: '256GB',
-        condicion: 'Nuevo',
-        precioSugeridoManual: null,
-        rm: { stock: 4, precio: 1240.0, precioAnt: 1240.0, colores: 'Deep Blue', disp: '4 u. en RM', cambio: 'SIN CAMBIO', varPrecio: 0 },
-        solis: { stock: 11, precio: 1270.0, precioAnt: 1265.0, colores: 'Blue Titanium, Silver', disp: 'Listo para llevar · más de 10 u.', cambio: 'SUBIÓ', varPrecio: 5.0 }
-      },
-      {
-        id: 'tt-002',
-        marca: 'APPLE',
-        categoria: 'Celulares',
-        modelo: 'iPhone 17 Pro Max eSIM',
-        detalle: '256GB',
-        condicion: 'Usado',
-        precioSugeridoManual: null,
-        rm: { stock: 0, precio: null, precioAnt: null, colores: '-', disp: 'No listado en RM', cambio: '', varPrecio: 0 },
-        solis: { stock: 11, precio: 990.0, precioAnt: 999.0, colores: 'Orange, Blue Titanium', disp: 'Listo para llevar · más de 10 u.', cambio: 'BAJÓ', varPrecio: -9.0 }
-      },
-      {
-        id: 'tt-013',
-        marca: 'SAMSUNG',
-        categoria: 'Tablets',
-        modelo: 'Galaxy Tab A11 LTE',
-        detalle: '64GB · 4GB RAM · LTE',
-        condicion: 'Nuevo',
-        precioSugeridoManual: null,
-        rm: { stock: 4, precio: 162.0, precioAnt: 162.0, colores: 'Gray', disp: '4 u. en RM', cambio: 'SIN CAMBIO', varPrecio: 0 },
-        solis: { stock: 8, precio: 158.0, precioAnt: 182.0, colores: 'Silver', disp: 'Listo para llevar · 8 u.', cambio: 'BAJÓ', varPrecio: -24.0 }
-      },
-      {
-        id: 'tt-013b',
-        marca: 'SAMSUNG',
-        categoria: 'Tablets',
-        modelo: 'Galaxy Tab A11 WiFi',
-        detalle: '64GB · 4GB RAM',
-        condicion: 'Nuevo',
-        precioSugeridoManual: null,
-        rm: { stock: 4, precio: 133.0, precioAnt: 133.0, colores: 'Gray', disp: '4 u. en RM', cambio: 'NUEVO', varPrecio: 0 },
-        solis: { stock: 11, precio: 127.0, precioAnt: 127.0, colores: 'Silver', disp: 'Listo para llevar · más de 10 u.', cambio: 'NUEVO', varPrecio: 0 }
-      }
-    ];
+    const CATALOGO_SEMILLA = [];
 
     function generarCatalogoBase() {
-      return CATALOGO_SEMILLA.map((x) => ({
-        ...x,
-        rm: { ...x.rm },
-        solis: { ...x.solis }
-      }));
+      return [];
     }
 
     let catalogo = [];
@@ -2013,7 +1964,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       cargarEstadoInicial();
       renderizar();
-      if (tieneConfigSupabase()) {
+      if (tieneConfigSupabase() && catalogo.length === 0) {
         cargarDesdeSupabase(true);
       }
     });
