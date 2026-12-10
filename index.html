@@ -607,27 +607,26 @@
           });
           return;
         }
-        const item = itemNormalizado;
 
         const existente = mapa.get(clave);
         const modeloExistenteLimpio = (existente.modelo || '').replace(/^samsung\s+galaxy\s+/i, '').trim();
-        const modeloEntranteLimpio = (item.modelo || '').replace(/^samsung\s+galaxy\s+/i, '').trim();
+        const modeloEntranteLimpio = (itemNormalizado.modelo || '').replace(/^samsung\s+galaxy\s+/i, '').trim();
 
-        if ((item.marca || '').toUpperCase() === 'SAMSUNG' && existente.marca !== 'SAMSUNG') {
+        if ((itemNormalizado.marca || '').toUpperCase() === 'SAMSUNG' && existente.marca !== 'SAMSUNG') {
           existente.marca = 'SAMSUNG';
         }
         if (modeloEntranteLimpio.length > modeloExistenteLimpio.length) {
-          existente.modelo = item.modelo;
+          existente.modelo = itemNormalizado.modelo;
         }
-        if ((item.detalle || '').includes('GB') && !(existente.detalle || '').includes('GB')) {
-          existente.detalle = item.detalle;
+        if ((itemNormalizado.detalle || '').includes('GB') && !(existente.detalle || '').includes('GB')) {
+          existente.detalle = itemNormalizado.detalle;
         }
-        if (item.precioSugeridoManual !== null && item.precioSugeridoManual !== undefined && existente.precioSugeridoManual === null) {
-          existente.precioSugeridoManual = item.precioSugeridoManual;
+        if (itemNormalizado.precioSugeridoManual !== null && itemNormalizado.precioSugeridoManual !== undefined && existente.precioSugeridoManual === null) {
+          existente.precioSugeridoManual = itemNormalizado.precioSugeridoManual;
         }
 
-        existente.rm = fusionarProveedor(existente.rm, item.rm);
-        existente.solis = fusionarProveedor(existente.solis, item.solis);
+        existente.rm = fusionarProveedor(existente.rm, itemNormalizado.rm);
+        existente.solis = fusionarProveedor(existente.solis, itemNormalizado.solis);
       });
 
       return Array.from(mapa.values());
@@ -847,7 +846,6 @@
         }
 
         const tokensBusqueda = tokens.filter((t, idx) => {
-          // Si escribe algo como "3 a16" o "2 a17", ignora un número suelto al inicio si hay otros tokens
           if (/^\d+$/.test(t) && tokens.length > 1 && idx === 0) return false;
           return true;
         });
@@ -1103,7 +1101,7 @@
 
       html += marcasOrdenadas.map(([marcaNombre, cant]) => {
         const activa = normalizarTextoBusqueda(marcaActiva) === normalizarTextoBusqueda(marcaNombre);
-        const safeVal = escapeHTML(marcaNombre).replace(/'/g, "\'");
+        const safeVal = escapeHTML(marcaNombre).replace(/'/g, "\\'");
         return `<button type="button" onclick="seleccionarMarcaRapida('${safeVal}')" class="shrink-0 px-2.5 py-1 rounded-lg font-semibold transition ${activa ? 'bg-teal-400 text-slate-950 font-bold' : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'}">${escapeHTML(marcaNombre)} <span class="opacity-75">${cant}</span></button>`;
       }).join('');
 
@@ -1937,7 +1935,6 @@
       sincronizarDesdeGoogleSheets(elInputUrlSheets.value);
     });
 
-
     function tieneConfigSupabase(url = supabaseUrl, key = supabaseAnonKey) {
       return Boolean((url || '').trim() && (key || '').trim());
     }
@@ -2145,7 +2142,6 @@
       renderizar();
     });
 
-    // Hook manual price save & stock imports to push to Supabase when configured
     const _origGuardarPrecio = window.guardarPrecioSugeridoManual;
     window.guardarPrecioSugeridoManual = function (id, valorInput) {
       if (modoSoloConsulta) {
