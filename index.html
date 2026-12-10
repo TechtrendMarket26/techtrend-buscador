@@ -2051,7 +2051,8 @@
         const { data, error } = await sb
           .from('catalogo_articulos')
           .select('datos')
-          .order('actualizado_en', { ascending: true });
+          .order('actualizado_en', { ascending: true })
+          .limit(5000);
 
         if (error) throw error;
 
@@ -2062,7 +2063,13 @@
         }
 
         const itemsNube = data.map((r) => r.datos).filter(Boolean);
-        catalogo = fusionarVariantesEquivalentes(itemsNube);
+        const fusionadosNube = fusionarVariantesEquivalentes(itemsNube);
+        if (catalogo.length > 0 && fusionadosNube.length < catalogo.length * 0.5) {
+          // Protege el catálogo local si la nube devolvió un subconjunto incompleto
+          catalogo = fusionarVariantesEquivalentes([...catalogo, ...fusionadosNube]);
+        } else {
+          catalogo = fusionadosNube;
+        }
 
         const { data: cfgData } = await sb
           .from('config_catalogo')
