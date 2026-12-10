@@ -595,18 +595,19 @@
     function fusionarVariantesEquivalentes(lista) {
       const mapa = new Map();
 
-      lista.forEach((rawItem) => {
-        const categoriaLimpia = detectarCategoriaPorTexto(rawItem.marca, rawItem.modelo, rawItem.detalle, rawItem.categoria);
-        const item = { ...rawItem, categoria: categoriaLimpia };
-        const clave = construirClaveFusion(item);
+      lista.forEach((item) => {
+        const categoriaLimpia = detectarCategoriaPorTexto(item.marca, item.modelo, item.detalle, item.categoria);
+        const itemNormalizado = { ...item, categoria: categoriaLimpia };
+        const clave = construirClaveFusion(itemNormalizado);
         if (!mapa.has(clave)) {
           mapa.set(clave, {
-            ...item,
+            ...itemNormalizado,
             rm: { ...item.rm },
             solis: { ...item.solis }
           });
           return;
         }
+        const item = itemNormalizado;
 
         const existente = mapa.get(clave);
         const modeloExistenteLimpio = (existente.modelo || '').replace(/^samsung\s+galaxy\s+/i, '').trim();
@@ -846,6 +847,7 @@
         }
 
         const tokensBusqueda = tokens.filter((t, idx) => {
+          // Si escribe algo como "3 a16" o "2 a17", ignora un número suelto al inicio si hay otros tokens
           if (/^\d+$/.test(t) && tokens.length > 1 && idx === 0) return false;
           return true;
         });
@@ -1101,7 +1103,7 @@
 
       html += marcasOrdenadas.map(([marcaNombre, cant]) => {
         const activa = normalizarTextoBusqueda(marcaActiva) === normalizarTextoBusqueda(marcaNombre);
-        const safeVal = escapeHTML(marcaNombre).replace(/'/g, "\\'");
+        const safeVal = escapeHTML(marcaNombre).replace(/'/g, "\'");
         return `<button type="button" onclick="seleccionarMarcaRapida('${safeVal}')" class="shrink-0 px-2.5 py-1 rounded-lg font-semibold transition ${activa ? 'bg-teal-400 text-slate-950 font-bold' : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'}">${escapeHTML(marcaNombre)} <span class="opacity-75">${cant}</span></button>`;
       }).join('');
 
@@ -1286,15 +1288,16 @@
 
     function armarTextoCotizacion(item) {
       const info = analizarArticulo(item);
-      const lineas = [
-        `*${item.marca} ${item.modelo}* (${item.detalle || '-'} · ${item.condicion || 'Nuevo'})`,
-        info.sugeridoUSD !== null
-          ? `Precio sugerido: *$${info.sugeridoUSD.toFixed(2)}* (aprox. *C$ ${info.sugeridoCordobas.toLocaleString('es-NI')}*)`
-          : 'Consultar precio vigente',
-        `Disponibilidad: ${info.disponibilidad} (RM: ${info.stockRM} u. | Solís: ${info.stockSolis} u.)`
-      ];
-      if (item.solis?.colores && item.solis.colores !== '-') {
-        lineas.push(`Colores Solís: ${item.solis.colores}`);
+      const detalleTexto = item.detalle && item.detalle !== '-' ? item.detalle : '';
+      const condicionTexto = item.condicion && item.condicion !== '-' ? item.condicion : 'Nuevo';
+      const encabezado = detalleTexto
+        ? `*${item.marca} ${item.modelo}* — ${detalleTexto} (${condicionTexto})`
+        : `*${item.marca} ${item.modelo}* (${condicionTexto})`;
+      const lineas = [encabezado];
+      if (info.sugeridoUSD !== null) {
+        lineas.push(`Precio: *$${info.sugeridoUSD.toFixed(2)}* (aprox. *C$ ${info.sugeridoCordobas.toLocaleString('es-NI')}*) en efectivo o transferencia`);
+      } else {
+        lineas.push('Precio: Consultar precio vigente en efectivo o transferencia');
       }
       return lineas.join('\n');
     }
@@ -1934,6 +1937,7 @@
       sincronizarDesdeGoogleSheets(elInputUrlSheets.value);
     });
 
+
     function tieneConfigSupabase(url = supabaseUrl, key = supabaseAnonKey) {
       return Boolean((url || '').trim() && (key || '').trim());
     }
@@ -2141,6 +2145,7 @@
       renderizar();
     });
 
+    // Hook manual price save & stock imports to push to Supabase when configured
     const _origGuardarPrecio = window.guardarPrecioSugeridoManual;
     window.guardarPrecioSugeridoManual = function (id, valorInput) {
       if (modoSoloConsulta) {
