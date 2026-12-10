@@ -455,7 +455,6 @@
       const catNorm = normalizarTextoBusqueda(catRaw);
       const txtAcc = normalizarTextoBusqueda(`${marca || ''} ${modelo || ''} ${detalle || ''}`);
 
-      // Prioriza accesorios/cargadores/audio/relojes aunque vengan etiquetados como Celulares en el origen
       if (/\b(cubo|cargador|charger|cable|usb-c|usb c|lightning|type-c|tipo c|powerbank|power bank|bateria portatil)\b/.test(txtAcc)) {
         return 'Cargadores y Cables';
       }
@@ -861,7 +860,6 @@
         }
 
         const tokensBusqueda = tokens.filter((t, idx) => {
-          // Si escribe algo como "3 a16" o "2 a17", ignora un número suelto al inicio si hay otros tokens
           if (/^\d+$/.test(t) && tokens.length > 1 && idx === 0) return false;
           return true;
         });
@@ -912,7 +910,7 @@
         const infoA = analizarArticulo(a);
         const infoB = analizarArticulo(b);
 
-        if (tokensBusqueda.length > 0) {
+        if (tokens.length > 0) {
           const scoreDiff = (b._matchScore || 0) - (a._matchScore || 0);
           if (scoreDiff !== 0) return scoreDiff;
         }
@@ -1143,7 +1141,7 @@
 
       html += marcasOrdenadas.map(([marcaNombre, cant]) => {
         const activa = normalizarTextoBusqueda(marcaActiva) === normalizarTextoBusqueda(marcaNombre);
-        const safeVal = escapeHTML(marcaNombre).replace(/'/g, "\'");
+        const safeVal = escapeHTML(marcaNombre).replace(/'/g, "\\'");
         return `<button type="button" onclick="seleccionarMarcaRapida('${safeVal}')" class="shrink-0 px-2.5 py-1 rounded-lg font-semibold transition ${activa ? 'bg-teal-400 text-slate-950 font-bold' : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'}">${escapeHTML(marcaNombre)} <span class="opacity-75">${cant}</span></button>`;
       }).join('');
 
@@ -2083,7 +2081,6 @@
         const itemsNube = data.map((r) => r.datos).filter(Boolean);
         const fusionadosNube = fusionarVariantesEquivalentes(itemsNube);
         if (catalogo.length > 0 && fusionadosNube.length < catalogo.length * 0.5) {
-          // Protege el catálogo local si la nube devolvió un subconjunto incompleto
           catalogo = fusionarVariantesEquivalentes([...catalogo, ...fusionadosNube]);
         } else {
           catalogo = fusionadosNube;
@@ -2192,7 +2189,6 @@
       renderizar();
     });
 
-    // Hook manual price save & stock imports to push to Supabase when configured
     const _origGuardarPrecio = window.guardarPrecioSugeridoManual;
     window.guardarPrecioSugeridoManual = function (id, valorInput) {
       if (modoSoloConsulta) {
