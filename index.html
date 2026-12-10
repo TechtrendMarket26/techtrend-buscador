@@ -453,6 +453,21 @@
     function detectarCategoriaPorTexto(marca, modelo, detalle, categoriaOrigen = '') {
       const catRaw = String(categoriaOrigen || '').trim();
       const catNorm = normalizarTextoBusqueda(catRaw);
+      const txtAcc = normalizarTextoBusqueda(`${marca || ''} ${modelo || ''} ${detalle || ''}`);
+
+      // Prioriza accesorios/cargadores/audio/relojes aunque vengan etiquetados como Celulares en el origen
+      if (/\b(cubo|cargador|charger|cable|usb-c|usb c|lightning|type-c|tipo c|powerbank|power bank|bateria portatil)\b/.test(txtAcc)) {
+        return 'Cargadores y Cables';
+      }
+      if (/\b(funda|case|forro|protector|mica|vidrio templado|soporte|holder|tripode|anillo|llavero|airtag|estuche)\b/.test(txtAcc)) {
+        return 'Accesorios';
+      }
+      if (/\b(audifono|audifonos|airbuds|airpods|earbuds|buds|headset|diadema|parlante|bocina|altavoz|soundbar|microfono)\b/.test(txtAcc)) {
+        return 'Audífonos y Audio';
+      }
+      if (/\b(smartwatch|smart watch|reloj|watch|band|fitbit|amazfit|kieslect)\b/.test(txtAcc)) {
+        return 'Relojes inteligentes';
+      }
 
       if (catNorm && catNorm !== 'general' && catNorm !== 'todo' && catNorm !== 'todos') {
         if (catNorm.includes('linea blanca') || catNorm.includes('refriger') || catNorm.includes('lavador') || catNorm.includes('cocina') || catNorm.includes('microondas') || catNorm.includes('aire')) {
@@ -858,18 +873,21 @@
           ].join(' '));
 
           const detalleIndexado = normalizarTextoBusqueda([
-            item.id || '',
             item.categoria || '',
             item.detalle || '',
             item.condicion || '',
             item.rm?.colores || '',
-            item.rm?.disp || '',
-            item.solis?.colores || '',
-            item.solis?.disp || ''
+            item.solis?.colores || ''
           ].join(' '));
 
           const textoIndexado = `${modeloIndexado} ${detalleIndexado}`.trim();
-          const coincideTodo = tokensBusqueda.every((t) => textoIndexado.includes(t));
+          const coincideTodo = tokensBusqueda.every((t) => {
+            if (/^\d+$/.test(t)) {
+              const reNum = new RegExp(`(^|[^a-z0-9])${t}([^a-z0-9]|$)`);
+              return reNum.test(textoIndexado);
+            }
+            return textoIndexado.includes(t);
+          });
           if (!coincideTodo) return false;
 
           const fraseCompleta = tokensBusqueda.join(' ');
@@ -2204,7 +2222,9 @@
     window.addEventListener('DOMContentLoaded', () => {
       cargarEstadoInicial();
       renderizar();
-      if (tieneConfigSupabase()) {
+      if (tieneConfigSupabase() && window.location.protocol !== 'file:') {
+        cargarDesdeSupabase(true);
+      } else if (tieneConfigSupabase() && window.location.protocol === 'file:') {
         cargarDesdeSupabase(true);
       }
     });
